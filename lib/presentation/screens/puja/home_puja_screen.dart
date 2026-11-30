@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../app_colors.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../../../data/models/puja.dart';
+import '../../../features/expert_consultation/expert_consultation.dart';
 import '../../bloc/puja/puja_bloc.dart';
 import '../../router/app_router.dart';
 import 'widgets/puja_list_card.dart';
@@ -87,6 +88,11 @@ class _HomePujaScreenState extends State<HomePujaScreen> {
                 ),
               ),
             ),
+            if (ExpertConsultationEntry.isSupported)
+              const SliverPadding(
+                padding: EdgeInsets.fromLTRB(18, 16, 18, 0),
+                sliver: SliverToBoxAdapter(child: ExpertConsultationEntry()),
+              ),
             const SliverToBoxAdapter(child: SizedBox(height: 18)),
 
             BlocBuilder<PujaBloc, PujaState>(

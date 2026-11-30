@@ -215,8 +215,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _item(
                         Icons.privacy_tip_outlined,
                         'Terms & Privacy',
-                            () => UrlLauncherService.openUrl(
-                          'https://luxury-fox-213083.netlify.app/',
+                        () => UrlLauncherService.openUrl(
+                          ApiEndpoints.termsPrivacyUrl,
                         ),
                       ),
                     ],

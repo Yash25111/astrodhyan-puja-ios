@@ -158,7 +158,7 @@ class PujaRepository {
 
   Future<PujaDetail> detail(String id, {String lang = 'en'}) async {
     final r = await http.get(
-      '${ApiEndpoints.puja}$id',
+      ApiEndpoints.pujaDetail(id),
       query: {'lang': lang},
       language: lang,
     );

@@ -60,7 +60,7 @@ class BookingRepository {
   }
 
   Future<TransactionDetail> transaction(String id) async {
-    final r = await http.get('${ApiEndpoints.transactionDetails}/$id');
+    final r = await http.get(ApiEndpoints.transactionDetail(id));
     if (r is! Map || r['transaction'] is! Map) {
       throw Exception('Invalid transaction response');
     }

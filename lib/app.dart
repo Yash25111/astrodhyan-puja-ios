@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'app_colors.dart';
@@ -7,6 +9,9 @@ import 'data/repositories/auth_repository.dart';
 import 'data/repositories/booking_repository.dart';
 import 'data/repositories/profile_repository.dart';
 import 'data/repositories/puja_repository.dart';
+import 'features/expert_consultation/data/consultation_signaling.dart';
+import 'features/expert_consultation/data/expert_directory.dart';
+import 'features/expert_consultation/presentation/consultation_connection.dart';
 import 'presentation/bloc/auth/auth_bloc.dart';
 import 'presentation/bloc/booking/booking_bloc.dart';
 import 'presentation/bloc/history/history_bloc.dart';
@@ -28,6 +33,8 @@ class _PujaAppState extends State<PujaApp> {
   late final PujaRepository pujaRepository;
   late final BookingRepository bookingRepository;
   late final ProfileRepository profileRepository;
+  final consultationConfig = const ConsultationConfig();
+  late final consultationSocket = ConsultationSocket(url: consultationConfig.socketUrl);
   @override
   void initState() {
     super.initState();
@@ -40,6 +47,7 @@ class _PujaAppState extends State<PujaApp> {
   }
   @override
   void dispose() {
+    if (ConsultationConnection.isSupported) unawaited(consultationSocket.close());
     http.dispose();
     super.dispose();
   }
@@ -52,6 +60,9 @@ class _PujaAppState extends State<PujaApp> {
     RepositoryProvider.value(value: pujaRepository),
     RepositoryProvider.value(value: bookingRepository),
     RepositoryProvider.value(value: profileRepository),
+    RepositoryProvider(create: (_) => ExpertDirectory(http, consultationConfig)),
+    if (ConsultationConnection.isSupported)
+      RepositoryProvider.value(value: consultationSocket),
     ],
     child: MultiBlocProvider(
     providers: [
@@ -63,16 +74,20 @@ class _PujaAppState extends State<PujaApp> {
     BlocProvider(create: (_) => HistoryBloc(bookingRepository)),
     BlocProvider(create: (_) => ProfileBloc(profileRepository)),
     ],
-    child: MaterialApp(
+    child: ConsultationConnection.isSupported
+        ? ConsultationConnection(child: _materialApp())
+        : _materialApp(),
+    ),
+    );
+  }
+  Widget _materialApp() => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'Puja Experts',
     theme: _theme,
     initialRoute: AppRouter.splash,
     onGenerateRoute: AppRouter.onGenerateRoute,
-    ),
-    ),
-    );
-  }
+  );
+
   ThemeData get _theme {
     final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.primary,

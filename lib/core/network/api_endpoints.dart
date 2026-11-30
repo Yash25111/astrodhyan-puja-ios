@@ -1,7 +1,15 @@
+import 'api_exception.dart';
+
+/// Single source for app API paths, server addresses and external service URLs.
+/// Keep endpoint definitions and dynamic route construction in this file.
 class ApiEndpoints {
   ApiEndpoints._();
-  static const baseUrl = 'http://3.108.80.130:5001/api';
-  static const imageBaseUrl = 'http://3.108.80.130:5001/public';
+
+  // Main app server and authentication/profile APIs.
+  static const appOrigin = 'http://3.108.80.130:5001';
+  static const baseUrl = '$appOrigin/api';
+  static const publicAssetPath = '/public/';
+  static const imageBaseUrl = '$appOrigin/public';
   static const login = '/user/auth/login';
   static const verifyOtp = '/user/auth/verify_otp';
   static const pujaHome = '/user/dashboard/getPujaHomePageData';
@@ -13,6 +21,132 @@ class ApiEndpoints {
   static const profile = '/user/auth/profile';
   static const updateProfile = '/user/auth/update_profile';
   static const deleteProfile = '/user/auth/delete_profile';
+
+  // Consultation REST endpoints use the same app server and API base.
+  static const consultationOrigin = appOrigin;
+  static const consultationApiPath = '/api';
+  static const consultationBaseUrl = baseUrl;
+  static const expertResourcePath = '/user/experts/';
+  static const expertList = expertResourcePath;
+  static const sharedExpertDirectoryPath = '$consultationApiPath$expertList';
+  static const expertDirectoryUrl = String.fromEnvironment(
+    'PUJA_EXPERT_DIRECTORY_URL',
+    defaultValue: '$consultationBaseUrl$expertList',
+  );
+  // Chat/call sockets follow the same server as the app's REST base URL.
+  static const consultationSocketUrl = baseUrl;
+  static const socketIoPath = '/socket.io/';
+  static const consultationImageUploadUrl = String.fromEnvironment(
+    'PUJA_EXPERT_IMAGE_UPLOAD_URL',
+  );
+
+  // Authenticated account routes use the consultation server, including when
+  // a deployment supplies a different expert-directory host/API prefix.
+  static const walletHistory = '/user/transactions/walletHistory';
+  static const chatConversations = '/user/experts/getUserChats';
+  static const chatMessages = '/user/experts/chatList';
+  static const rechargeOffers = '/user/recharge_offers';
+  static const walletRecharge = '/user/transactions/recharge';
+
+  // Public location service and app links.
+  static const locationSearchUrl = 'https://nominatim.openstreetmap.org/search';
+  static const openStreetMapCopyrightUrl =
+      'https://www.openstreetmap.org/copyright';
+  static const termsPrivacyUrl = 'https://luxury-fox-213083.netlify.app/';
+
+  static String pujaDetail(String id) => '$puja${Uri.encodeComponent(id)}';
+  static String transactionDetail(String id) =>
+      '$transactionDetails/${Uri.encodeComponent(id)}';
+
+  static Uri expertProfile(String id, {required String directoryUrl}) {
+    final directory = _consultationDirectory(directoryUrl);
+    final segments = directory.pathSegments
+        .where((segment) => segment.isNotEmpty)
+        .toList();
+    if (segments.isNotEmpty && segments.last == 'list') segments.removeLast();
+    return Uri(
+      scheme: directory.scheme,
+      host: directory.host,
+      port: directory.hasPort ? directory.port : null,
+      pathSegments: [...segments, id],
+    );
+  }
+
+  static String consultationAccount(
+    String route, {
+    required String directoryUrl,
+  }) {
+    final directory = _consultationDirectory(directoryUrl);
+    final index = directory.path.lastIndexOf(expertResourcePath);
+    if (index < 0) {
+      throw const ApiException('Expert account API configuration is invalid.');
+    }
+    return Uri(
+      scheme: directory.scheme,
+      host: directory.host,
+      port: directory.hasPort ? directory.port : null,
+      path: '${directory.path.substring(0, index)}$route',
+    ).toString();
+  }
+
+  static Uri _consultationDirectory(String value) {
+    if (!isConsultationUrl(value)) {
+      throw const ApiException('Expert account services are unavailable.');
+    }
+    return Uri.parse(value);
+  }
+
+  static bool isSecureUrl(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty;
+  }
+
+  /// The configured app origin may serve consultation APIs and files over
+  /// HTTP. Independent hosts still require HTTPS.
+  static bool isConsultationUrl(String value) {
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    return uri.scheme == 'https' ||
+        (uri.scheme == 'http' && uri.origin == Uri.parse(appOrigin).origin);
+  }
+
+  static bool isConsultationSocketUrl(String value) => isConsultationUrl(value);
+
+  static String consultationSocketServer(String value) {
+    final uri = Uri.parse(value);
+    final base = Uri.parse(baseUrl);
+    // The client interprets a URL path as a Socket.IO namespace. Strip only
+    // the configured REST prefix; explicit custom namespaces remain supported.
+    if (uri.origin == base.origin && uri.path == base.path) return uri.origin;
+    return value;
+  }
+
+  /// Shared expert profiles use public assets; dedicated directories can keep
+  /// their own relative image convention. App-server and HTTPS URLs are kept.
+  static String expertImage(
+    String value, {
+    required Uri endpoint,
+    required bool publicAssets,
+  }) {
+    final uri = Uri.tryParse(value);
+    if (uri == null) return '';
+    final path = uri.path.replaceFirst(RegExp(r'^/+'), '');
+    final resolved = publicAssets && !uri.hasAuthority && !uri.hasScheme
+        ? endpoint
+              .resolve(
+                path.startsWith('public/') ? '/$path' : '$publicAssetPath$path',
+              )
+              .replace(query: uri.hasQuery ? uri.query : null)
+        : endpoint.resolveUri(uri);
+    final url = resolved.toString();
+    return isConsultationUrl(url) ? url : '';
+  }
+
   static String image(String? path) {
     if (path == null || path.isEmpty) return '';
     if (path.startsWith('http')) return path;

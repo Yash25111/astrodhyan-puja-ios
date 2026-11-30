@@ -7,6 +7,14 @@ class TimeFormatService {
   static final DateFormat _timeFormat = DateFormat('hh:mm a');
   static final DateFormat _dateTimeFormat = DateFormat('dd MMM yyyy, hh:mm a');
 
+  static String formatDuration(int totalSeconds) {
+    final duration = Duration(seconds: totalSeconds < 0 ? 0 : totalSeconds);
+    final hours = duration.inHours.toString().padLeft(2, '0');
+    final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$hours:$minutes:$seconds';
+  }
+
   static String formatDate(String? value, {String fallback = ''}) {
     final raw = _clean(value);
     if (raw == null) return fallback;

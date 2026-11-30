@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../storage/local_storage.dart';
@@ -138,8 +139,39 @@ class HttpService {
     String? filePath,
     String fileField = 'profile_img',
     bool auth = true,
+  }) => _multipart(
+    'PUT',
+    path,
+    fields: fields,
+    filePath: filePath,
+    fileField: fileField,
+    auth: auth,
+  );
+
+  Future<dynamic> postMultipart(
+    String path, {
+    required Map<String, String> fields,
+    required String filePath,
+    required String fileField,
+    bool auth = true,
+  }) => _multipart(
+    'POST',
+    path,
+    fields: fields,
+    filePath: filePath,
+    fileField: fileField,
+    auth: auth,
+  );
+
+  Future<dynamic> _multipart(
+    String method,
+    String path, {
+    required Map<String, String> fields,
+    required String? filePath,
+    required String fileField,
+    required bool auth,
   }) async {
-    final request = http.MultipartRequest('PUT', _uri(path));
+    final request = http.MultipartRequest(method, _uri(path));
     request.headers.addAll(await _headers(auth: auth, json: false));
     request.fields.addAll(fields);
     if (filePath != null && filePath.trim().isNotEmpty) {
@@ -193,15 +225,14 @@ class HttpService {
   }
 
   dynamic _decode(http.Response response) {
+    final rawBody = response.body;
+    _logApiResponse(response, rawBody);
     dynamic body;
     try {
-      body = response.body.trim().isEmpty
-          ? <String, dynamic>{}
-          : jsonDecode(response.body);
+      body = rawBody.trim().isEmpty ? <String, dynamic>{} : jsonDecode(rawBody);
     } catch (_) {
-      body = response.body;
+      body = rawBody;
     }
-    _logApiResponse(response, body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final message = body is Map && body['message'] != null
           ? '${body['message']}'
@@ -217,19 +248,25 @@ class HttpService {
     return body;
   }
 
-  void _logApiResponse(http.Response response, dynamic body) {
+  void _logApiResponse(http.Response response, String body) {
     if (!kDebugMode) return;
     debugPrint('API URL: ${response.request?.url ?? 'unknown'}');
     debugPrint('API Status: ${response.statusCode}');
-    debugPrint('API Response: ${_stringify(body)}');
-  }
 
-  String _stringify(dynamic value) {
-    try {
-      return value is String ? value : jsonEncode(value);
-    } catch (_) {
-      return '$value';
-    }
+    // Keep long response bodies below the per-line device log limit.
+    const chunkSize = 800;
+    var start = 0;
+    do {
+      var end = math.min(start + chunkSize, body.length);
+      if (end < body.length) {
+        final next = body.codeUnitAt(end);
+        // Keep both halves of a Unicode surrogate pair in the same chunk.
+        if (next >= 0xDC00 && next <= 0xDFFF) end--;
+      }
+      final label = start == 0 ? 'API Response' : 'API Response (continued)';
+      debugPrint('$label: ${body.substring(start, end)}');
+      start = end;
+    } while (start < body.length);
   }
 
   void dispose() => _client.close();
