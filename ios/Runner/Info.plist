@@ -24,6 +24,17 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- Media SDKs reference camera APIs; these descriptions explain each permission. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Use the camera to take a profile photo or capture a photo to share with Professional Puja Experts.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Use your microphone to speak with Professional Puja Experts during voice consultations.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a profile picture or select photos from your library to share with Professional Puja Experts in chat.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
