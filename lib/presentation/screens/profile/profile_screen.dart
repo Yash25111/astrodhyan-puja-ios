@@ -32,7 +32,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return AlertDialog(
           title: const Text('Delete account?'),
           content: const Text(
-            'This will permanently delete your Puja Experts account and clear your saved profile from this device. You can create a new account later with your phone number.',
+            'This will permanently delete your Astrodhyaan account and clear your saved profile from this device. You can create a new account later with your phone number.',
           ),
           actions: [
             TextButton(
@@ -63,7 +63,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return AlertDialog(
           title: const Text('Logout?'),
           content: const Text(
-            'Are you sure you want to logout from your Puja Experts account?',
+            'Are you sure you want to logout from your Astrodhyaan account?',
           ),
           actions: [
             TextButton(

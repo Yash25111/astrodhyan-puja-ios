@@ -82,7 +82,7 @@ class _PujaAppState extends State<PujaApp> {
   }
   Widget _materialApp() => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'Puja Experts',
+    title: 'Astrodhyaan',
     theme: _theme,
     initialRoute: AppRouter.splash,
     onGenerateRoute: AppRouter.onGenerateRoute,

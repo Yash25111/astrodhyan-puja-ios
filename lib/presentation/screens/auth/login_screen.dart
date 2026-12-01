@@ -100,13 +100,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 28),
                       const AppHeading(
-                        text: 'Welcome to Puja Experts',
+                        text: 'Welcome to Astrodhyaan',
                         fontSize: 30,
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Sign in to continue your spiritual journey with Puja Experts.',
+                        'Sign in to continue your spiritual journey with Astrodhyaan.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: AppColors.subheading,

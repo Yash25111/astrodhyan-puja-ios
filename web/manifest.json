@@ -1,11 +1,11 @@
 {
-    "name": "Puja Experts",
-    "short_name": "Puja Experts",
+    "name": "Astrodhyaan",
+    "short_name": "Astrodhyaan",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Professional Puja Experts Flutter application.",
+    "description": "Astrodhyaan app for puja bookings and expert consultations.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

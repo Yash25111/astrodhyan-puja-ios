@@ -78,7 +78,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   ),
                   const SizedBox(height: 20),
                   const Text(
-                    'Puja Experts',
+                    'Astrodhyaan',
                     style: TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.w800,

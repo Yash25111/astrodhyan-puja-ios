@@ -104,7 +104,7 @@ class _ExpertRechargeScreenState extends State<ExpertRechargeScreen> {
           'PUJA_EXPERT_RAZORPAY_KEY',
           defaultValue: PaymentService.liveKey,
         ),
-        description: 'Professional Puja Experts wallet recharge',
+        description: 'Astrodhyaan wallet recharge',
       );
       if (result.paymentId.isEmpty || result.orderId != order.id) {
         throw const PaymentException(

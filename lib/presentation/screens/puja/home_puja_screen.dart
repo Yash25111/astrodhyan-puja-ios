@@ -63,7 +63,7 @@ class _HomePujaScreenState extends State<HomePujaScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Puja Experts',
+                            'Astrodhyaan',
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 17,
