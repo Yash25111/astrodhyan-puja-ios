@@ -92,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(18),
                             child: Image.asset(
-                              'assets/AppIogo/app_logo.jpeg',
+                              'assets/AppIogo/app_logo.png',
                               fit: BoxFit.cover,
                             ),
                           ),

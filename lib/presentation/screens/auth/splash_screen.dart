@@ -71,7 +71,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(22),
                       child: Image.asset(
-                        'assets/AppIogo/app_logo.jpeg',
+                        'assets/AppIogo/app_logo.png',
                         fit: BoxFit.cover,
                       ),
                     ),

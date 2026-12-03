@@ -52,7 +52,7 @@ class _HomePujaScreenState extends State<HomePujaScreen> {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: Image.asset(
-                          'assets/AppIogo/app_logo.jpeg',
+                          'assets/AppIogo/app_logo.png',
                           fit: BoxFit.cover,
                         ),
                       ),

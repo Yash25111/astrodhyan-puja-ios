@@ -4,7 +4,7 @@
 
   # Application version
   # version: major.minor.patch+build
-  version: 1.0.4+4
+  version: 1.0.5+5
 
   environment:
     sdk: ^3.10.4
@@ -82,7 +82,7 @@
   flutter_launcher_icons:
       ios: true
       android: false
-      image_path: "assets/AppIogo/app_logo.jpeg"
+      image_path: "assets/AppIogo/app_logo.png"
       remove_alpha_ios: true
 
 
@@ -108,7 +108,7 @@
       - assets/images/splash_temple.png
       - assets/images/auth_background.png
       - assets/images/certificate_background.png
-      - assets/AppIogo/app_logo.jpeg
+      - assets/AppIogo/app_logo.png
 
     # --------------------------------------------------
 

@@ -6,7 +6,7 @@ import '../data/models/transaction.dart';
 import 'time_format_service.dart';
 
 class CertificatePdfService {
-  static const _logoPath = 'assets/AppIogo/app_logo.jpeg';
+  static const _logoPath = 'assets/AppIogo/app_logo.png';
   static const _backgroundPath = 'assets/images/certificate_background.png';
 
   Future<Uint8List> build(TransactionDetail detail) async {
