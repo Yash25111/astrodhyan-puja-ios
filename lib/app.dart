@@ -12,6 +12,7 @@ import 'data/repositories/puja_repository.dart';
 import 'features/expert_consultation/data/consultation_signaling.dart';
 import 'features/expert_consultation/data/expert_directory.dart';
 import 'features/expert_consultation/presentation/consultation_connection.dart';
+import 'features/shop/data/shop_repository.dart';
 import 'presentation/bloc/auth/auth_bloc.dart';
 import 'presentation/bloc/booking/booking_bloc.dart';
 import 'presentation/bloc/history/history_bloc.dart';
@@ -60,6 +61,7 @@ class _PujaAppState extends State<PujaApp> {
     RepositoryProvider.value(value: pujaRepository),
     RepositoryProvider.value(value: bookingRepository),
     RepositoryProvider.value(value: profileRepository),
+    RepositoryProvider(create: (_) => ShopRepository(http)),
     RepositoryProvider(create: (_) => ExpertDirectory(http, consultationConfig)),
     if (ConsultationConnection.isSupported)
       RepositoryProvider.value(value: consultationSocket),

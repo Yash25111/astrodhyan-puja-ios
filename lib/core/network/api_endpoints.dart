@@ -22,6 +22,36 @@ class ApiEndpoints {
   static const updateProfile = '/user/auth/update_profile';
   static const deleteProfile = '/user/auth/delete_profile';
 
+  // Shop catalog, cart, delivery, and order history.
+  static const shopCategories = '/user/category/';
+  static const shopHome = '/user/category/home_categories_products';
+  static const shopCart = '/user/cart';
+  static const shopCartCount = '$shopCart/count';
+  static const shopCartAdd = '$shopCart/add';
+  static const shopCartUpdate = '$shopCart/update/';
+  static const shopAddresses = '/user/address/';
+  static const shopAddressStates = '${shopAddresses}states';
+  static const shopAddressCities = '${shopAddresses}cities';
+  static const shopPostalLookupUrl = 'https://api.postalpincode.in/pincode';
+  static const shopDelivery = '/user/delivery/estimateCharges';
+  static const shopCoupon = '/user/product/validateCoupon';
+  static const createShopOrder = '/user/payment/create_product_order';
+  static const shopOrders = '/user/payment/product_transactions';
+  static const shopReview = '/user/productReview/submit';
+
+  static String shopProducts(String id) =>
+      '/user/product/byCategory/${Uri.encodeComponent(id)}';
+  static String shopProduct(String id) =>
+      '/user/product/${Uri.encodeComponent(id)}';
+  static String shopCartRemove(String id) =>
+      '$shopCart/remove/${Uri.encodeComponent(id)}';
+  static String shopAddress(String id) =>
+      '$shopAddresses${Uri.encodeComponent(id)}';
+  static Uri shopPostalLocation(String pincode) =>
+      Uri.parse('$shopPostalLookupUrl/${Uri.encodeComponent(pincode)}');
+  static String shopOrderDetail(String transactionId, String productId) =>
+      '/user/payment/getProductDetailsFromOrder/${Uri.encodeComponent(transactionId)}/${Uri.encodeComponent(productId)}';
+
   // Consultation REST endpoints use the same app server and API base.
   static const consultationOrigin = appOrigin;
   static const consultationApiPath = '/api';

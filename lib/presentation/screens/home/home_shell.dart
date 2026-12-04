@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../app_colors.dart';
+import '../../../features/shop/presentation/shop_screen.dart';
 import '../../../widgets/app_appbar.dart';
 import '../history/history_screen.dart';
 import '../profile/profile_screen.dart';
@@ -12,23 +14,42 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int i = 0;
-  static const titles = ['Home', 'My Bookings', 'Profile'];
-  final pages = const [HomePujaScreen(), HistoryScreen(), ProfileScreen()];
+  bool _shopOpened = false;
+  static const titles = ['Home', 'Shop', 'My Bookings', 'Profile'];
   @override
   Widget build(BuildContext c) => Scaffold(
-    appBar: i == 0
+    appBar: i == 0 || i == 1
         ? null
         : AppAppBar(titleText: titles[i], automaticallyImplyLeading: false),
-    body: IndexedStack(index: i, children: pages),
+    body: IndexedStack(
+      index: i,
+      children: [
+        const HomePujaScreen(),
+        if (_shopOpened) const ShopScreen() else const SizedBox.shrink(),
+        const HistoryScreen(),
+        const ProfileScreen(),
+      ],
+    ),
     bottomNavigationBar: NavigationBar(
       selectedIndex: i,
-      onDestinationSelected: (v) => setState(() => i = v),
-      indicatorColor: const Color(0xFFFFE4CF),
+      onDestinationSelected: (index) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        setState(() {
+          i = index;
+          if (index == 1) _shopOpened = true;
+        });
+      },
+      indicatorColor: AppColors.paleOrange,
       destinations: const [
         NavigationDestination(
           icon: Icon(Icons.home_outlined),
           selectedIcon: Icon(Icons.home),
           label: 'Home',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.storefront_outlined),
+          selectedIcon: Icon(Icons.storefront),
+          label: 'Shop',
         ),
         NavigationDestination(
           icon: Icon(Icons.history_outlined),
