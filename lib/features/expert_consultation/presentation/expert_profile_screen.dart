@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../constants.dart';
 import '../../../core/storage/local_storage.dart';
 import '../../../widgets/app_appbar.dart';
 import '../../../widgets/app_card.dart';
+import '../../../widgets/app_dialog.dart';
+import '../../../widgets/app_snackbar.dart';
 import '../application/consultation_cubit.dart';
 import '../data/consultation_signaling.dart';
+import '../data/expert_account_repository.dart';
 import '../data/expert_directory.dart';
 import '../data/voice_audio.dart';
 import '../domain/consultation.dart';
 import 'consultation_details_screen.dart';
 import 'consultation_screen.dart';
+import 'expert_account_widgets.dart';
+import 'expert_recharge_screen.dart';
 import 'expert_widgets.dart';
 
 class ExpertProfileScreen extends StatefulWidget {
@@ -28,10 +34,17 @@ class ExpertProfileScreen extends StatefulWidget {
 }
 
 class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
+  static const _minimumMinutes = 5;
+
+  late final _account = ExpertAccountRepository(
+    widget.directory.http,
+    widget.directory.config,
+  );
   late Future<ExpertProfile> _profile = widget.directory.loadProfile(
     widget.summary,
   );
   bool _openingSession = false;
+  bool _checkingWallet = false;
   ConsultationDetails? _details;
 
   void _retry() {
@@ -39,6 +52,105 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
     setState(() {
       _profile = profile;
     });
+  }
+
+  Future<bool> _hasMinimumBalance(
+    PujaExpert expert,
+    ConsultationType type,
+    LocalStorage storage,
+  ) async {
+    final rate = expert.rateFor(type);
+    if (rate == 0) return true;
+
+    final mode = type == ConsultationType.chat ? 'chat' : 'calling';
+    final minimumPaise = rate == null ? null : rate * _minimumMinutes * 100;
+    if (minimumPaise == null || !minimumPaise.isFinite || minimumPaise < 0) {
+      AppSnackBar.error(
+        context,
+        'Could not confirm the $mode rate. Please try again.',
+      );
+      return false;
+    }
+
+    num balance;
+    setState(() => _checkingWallet = true);
+    try {
+      final wallet = await _account.loadWallet();
+      final currentBalance = wallet.balance;
+      if (currentBalance == null) {
+        throw const FormatException('Missing wallet balance');
+      }
+      balance = currentBalance;
+    } catch (error) {
+      if (mounted) {
+        AppSnackBar.error(
+          context,
+          expertAccountError(
+            error,
+            'Could not check your wallet balance. Please try again.',
+          ),
+        );
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _checkingWallet = false);
+    }
+
+    if (!mounted) return false;
+    final requiredPaise = minimumPaise.round();
+    if ((balance * 100).round() >= requiredPaise) return true;
+
+    final recharge = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppDialog(
+        title: 'Insufficient balance',
+        content: Text(
+          'You need ${expertMoney(requiredPaise / 100)} for $_minimumMinutes minutes '
+          'of $mode. Your wallet balance is ${expertMoney(balance)}.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Recharge'),
+          ),
+        ],
+      ),
+    );
+    if (recharge == true && mounted) {
+      final paid = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) =>
+              ExpertRechargeScreen(repository: _account, storage: storage),
+        ),
+      );
+      if (paid == true && mounted) {
+        AppSnackBar.success(
+          context,
+          'Payment received. Your balance updates after server confirmation.',
+        );
+      }
+    }
+    return false;
+  }
+
+  bool _isAvailable(PujaExpert expert, ConsultationType type) {
+    final available = type == ConsultationType.chat
+        ? expert.canChat
+        : expert.canCall;
+    if (!available) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${expert.name} is now ${expert.availabilityFor(type).toLowerCase()}.',
+          ),
+        ),
+      );
+    }
+    return available;
   }
 
   Future<void> _openSession(PujaExpert expert, ConsultationType type) async {
@@ -60,6 +172,8 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
         return;
       }
 
+      if (!await _hasMinimumBalance(expert, type, storage) || !mounted) return;
+
       final details = await Navigator.of(context).push<ConsultationDetails>(
         MaterialPageRoute(
           builder: (_) => ConsultationDetailsScreen(
@@ -75,30 +189,24 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
 
       final connection = context.read<ConsultationSocket>();
       final currentExpert = connection.resolveExpert(expert);
-      final available = type == ConsultationType.chat
-          ? currentExpert.canChat
-          : currentExpert.canCall;
-      if (!available) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${currentExpert.name} is now ${currentExpert.availabilityFor(type).toLowerCase()}.',
-            ),
-          ),
-        );
+      if (!_isAvailable(currentExpert, type)) return;
+      if (!await _hasMinimumBalance(currentExpert, type, storage) || !mounted) {
         return;
       }
+
+      final sessionExpert = connection.resolveExpert(expert);
+      if (!_isAvailable(sessionExpert, type)) return;
       connection.setUser(userId);
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => BlocProvider(
             create: (_) => ConsultationCubit(
-              expert: currentExpert,
+              expert: sessionExpert,
               type: type,
               signaling: SocketConsultationSignaling(
                 connection: connection,
                 userId: userId,
-                expertId: currentExpert.id,
+                expertId: sessionExpert.id,
                 details: details,
               ),
               audio: AgoraVoiceAudio(),
@@ -192,24 +300,34 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: AppConstants.gap,
                   children: [
-                    Expanded(
-                      child: _contactButton(
-                        expert,
-                        ConsultationType.chat,
-                        available: expert.canChat,
-                        enabled: !loading && !_openingSession,
+                    if (_checkingWallet)
+                      const LinearProgressIndicator(
+                        semanticsLabel: 'Checking wallet balance',
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _contactButton(
-                        expert,
-                        ConsultationType.voice,
-                        available: expert.canCall,
-                        enabled: !loading && !_openingSession,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _contactButton(
+                            expert,
+                            ConsultationType.chat,
+                            available: expert.canChat,
+                            enabled: !loading && !_openingSession,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _contactButton(
+                            expert,
+                            ConsultationType.voice,
+                            available: expert.canCall,
+                            enabled: !loading && !_openingSession,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

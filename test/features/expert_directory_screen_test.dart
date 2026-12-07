@@ -18,6 +18,8 @@ import 'package:puja_experts/features/expert_consultation/domain/consultation.da
 import 'package:puja_experts/features/expert_consultation/expert_consultation.dart';
 import 'package:puja_experts/features/expert_consultation/presentation/consultation_details_screen.dart';
 import 'package:puja_experts/features/expert_consultation/presentation/consultation_screen.dart';
+import 'package:puja_experts/features/expert_consultation/presentation/expert_profile_screen.dart';
+import 'package:puja_experts/features/expert_consultation/presentation/expert_recharge_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -106,6 +108,9 @@ void main() {
         client: MockClient((request) async {
           final path = request.url.path;
           paths.add(path);
+          if (path == '/api/user/transactions/walletHistory') {
+            return _walletResponse(100);
+          }
           return http.Response(
             jsonEncode({
               'data': path == Uri.parse(ApiEndpoints.expertDirectoryUrl).path
@@ -251,7 +256,170 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
+
+  testWidgets(
+    'checks each consultation rate and routes Recharge to Add money',
+    (tester) async {
+      num balance = 74.99;
+      var walletRequests = 0;
+      await _openProfile(
+        tester,
+        MockClient((request) async {
+          return switch (request.url.path) {
+            '/api/user/experts/expert-1' => _profileResponse(),
+            '/api/user/transactions/walletHistory' => () {
+              walletRequests++;
+              return _walletResponse(balance);
+            }(),
+            '/api/user/recharge_offers' => _json({'data': []}),
+            _ => throw StateError('Unexpected request: ${request.url}'),
+          };
+        }),
+      );
+
+      await tester.tap(find.text('Chat · ₹15/min'));
+      await tester.pumpAndSettle();
+      expect(find.text('Insufficient balance'), findsOneWidget);
+      expect(find.textContaining('₹75 for 5 minutes of chat'), findsOneWidget);
+      expect(find.textContaining('₹74.99'), findsOneWidget);
+      expect(find.byType(ConsultationDetailsScreen), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Expert profile'), findsOneWidget);
+
+      balance = 75;
+      await tester.tap(find.text('Call · ₹20/min'));
+      await tester.pumpAndSettle();
+      expect(find.text('Insufficient balance'), findsOneWidget);
+      expect(
+        find.textContaining('₹100 for 5 minutes of calling'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Recharge'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ExpertRechargeScreen), findsOneWidget);
+      expect(find.text('Add money'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(ConsultationDetailsScreen), findsNothing);
+      await tester.tap(find.text('Chat · ₹15/min'));
+      await tester.pumpAndSettle();
+      expect(walletRequests, 3);
+      expect(find.byType(ConsultationDetailsScreen), findsOneWidget);
+      expect(find.text('Insufficient balance'), findsNothing);
+    },
+  );
+
+  testWidgets('rechecks the wallet before connecting a paid session', (
+    tester,
+  ) async {
+    var balance = 75;
+    await _openProfile(
+      tester,
+      MockClient(
+        (request) async => switch (request.url.path) {
+          '/api/user/experts/expert-1' => _profileResponse(),
+          '/api/user/transactions/walletHistory' => _walletResponse(balance),
+          _ => throw StateError('Unexpected request: ${request.url}'),
+        },
+      ),
+    );
+    await tester.tap(find.text('Chat · ₹15/min'));
+    await tester.pumpAndSettle();
+    await _fillDetails(tester);
+
+    balance = 74;
+    await tester.tap(find.text('Start chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Insufficient balance'), findsOneWidget);
+    expect(find.byType(ConsultationScreen), findsNothing);
+  });
+
+  testWidgets(
+    'wallet errors block paid sessions and explicit free calls can open',
+    (tester) async {
+      var walletRequests = 0;
+      await _openProfile(
+        tester,
+        MockClient((request) async {
+          if (request.url.path == '/api/user/experts/expert-1') {
+            return _profileResponse(voiceRate: 0);
+          }
+          expect(request.url.path, '/api/user/transactions/walletHistory');
+          walletRequests++;
+          return _json({'message': 'Unavailable'}, status: 503);
+        }),
+      );
+
+      await tester.tap(find.text('Chat · ₹15/min'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not check your wallet balance. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.byType(ConsultationDetailsScreen), findsNothing);
+      expect(find.text('Insufficient balance'), findsNothing);
+
+      await tester.tap(find.text('Free Call'));
+      await tester.pumpAndSettle();
+      expect(walletRequests, 1);
+      expect(find.byType(ConsultationDetailsScreen), findsOneWidget);
+    },
+  );
 }
+
+Future<void> _openProfile(WidgetTester tester, MockClient client) async {
+  SharedPreferences.setMockInitialValues({
+    LocalStorage.userId: 'user-1',
+    LocalStorage.accessToken: 'test-token',
+    LocalStorage.name: 'Devotee',
+  });
+  final storage = LocalStorage();
+  final service = HttpService(storage: storage, client: client);
+  final socket = ConsultationSocket(url: '');
+  addTearDown(service.dispose);
+  addTearDown(socket.close);
+  await tester.pumpWidget(
+    MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<LocalStorage>.value(value: storage),
+        RepositoryProvider<ConsultationSocket>.value(value: socket),
+      ],
+      child: MaterialApp(
+        home: ExpertProfileScreen(
+          summary: const PujaExpert(id: 'expert-1', name: 'First Expert'),
+          directory: ExpertDirectory(service, const ConsultationConfig()),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+http.Response _profileResponse({int voiceRate = 20}) => _json({
+  'data': {
+    'expert': {
+      '_id': 'expert-1',
+      'name': 'First Expert',
+      'is_chat_online': 'on',
+      'is_voice_online': 'on',
+      'per_min_chat': 15,
+      'per_min_voice_call': voiceRate,
+    },
+  },
+});
+
+http.Response _walletResponse(num balance) => _json({
+  'data': {'currentBalance': balance, 'walletHistory': []},
+});
+
+http.Response _json(Map<String, dynamic> body, {int status = 200}) =>
+    http.Response(
+      jsonEncode(body),
+      status,
+      headers: {'content-type': 'application/json'},
+    );
 
 Future<void> _fillDetails(WidgetTester tester) async {
   await tester.enterText(find.byType(TextFormField).first, 'Guest Devotee');
