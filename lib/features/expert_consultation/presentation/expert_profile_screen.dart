@@ -48,8 +48,11 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
   bool _checkingWallet = false;
   ConsultationDetails? _details;
 
-  void _retry() {
-    final profile = widget.directory.loadProfile(widget.summary);
+  void _refreshProfile(PujaExpert expert) {
+    final profile = context.read<ConsultationSocket>().refreshExpertProfile(
+      expert,
+      widget.directory.loadProfile,
+    );
     setState(() {
       _profile = profile;
     });
@@ -220,7 +223,9 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
           ),
         ),
       );
-      if (shouldRate == true && mounted) {
+      if (!mounted) return;
+      _refreshProfile(sessionExpert);
+      if (shouldRate == true) {
         final submitted = await ExpertRatingDialog.show(
           context,
           expert: sessionExpert,
@@ -228,7 +233,7 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
         );
         if (submitted == true && mounted) {
           AppSnackBar.success(context, 'Review submitted.');
-          _retry();
+          _refreshProfile(sessionExpert);
         }
       }
     } finally {
@@ -243,6 +248,7 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
       builder: (context, snapshot) {
         final profile = snapshot.data;
         final loading = snapshot.connectionState != ConnectionState.done;
+        final showAvailability = !loading && !snapshot.hasError;
         return ExpertAvailabilityBuilder(
           expert: profile?.expert ?? widget.summary,
           builder: (context, expert) => Scaffold(
@@ -250,7 +256,11 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
             body: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _ExpertHeader(expert: expert, profile: profile),
+                _ExpertHeader(
+                  expert: expert,
+                  profile: profile,
+                  showAvailability: showAvailability,
+                ),
                 if (loading)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
@@ -262,7 +272,7 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
                   ConsultationNotice(
                     message: 'Could not load the full expert profile.',
                     action: TextButton(
-                      onPressed: _retry,
+                      onPressed: () => _refreshProfile(expert),
                       child: const Text('Try again'),
                     ),
                   ),
@@ -327,8 +337,7 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
                           child: _contactButton(
                             expert,
                             ConsultationType.chat,
-                            available: expert.canChat,
-                            enabled: !loading && !_openingSession,
+                            showAvailability: showAvailability,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -336,8 +345,7 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
                           child: _contactButton(
                             expert,
                             ConsultationType.voice,
-                            available: expert.canCall,
-                            enabled: !loading && !_openingSession,
+                            showAvailability: showAvailability,
                           ),
                         ),
                       ],
@@ -355,20 +363,22 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
   Widget _contactButton(
     PujaExpert expert,
     ConsultationType type, {
-    required bool available,
-    required bool enabled,
+    required bool showAvailability,
   }) {
     final chat = type == ConsultationType.chat;
     final action = chat ? 'Chat' : 'Call';
-    final label = !available
-        ? '$action · ${expert.availabilityFor(type)}'
-        : switch (expert.rateFor(type)) {
-            null => action,
-            0 => 'Free $action',
-            final rate => '$action · ₹$rate/min',
-          };
+    final available = chat ? expert.canChat : expert.canCall;
+    final label = switch ((showAvailability, available, expert.rateFor(type))) {
+      (false, _, _) => action,
+      (true, false, _) => '$action · ${expert.availabilityFor(type)}',
+      (true, true, null) => action,
+      (true, true, 0) => 'Free $action',
+      (true, true, final rate) => '$action · ₹$rate/min',
+    };
     return FilledButton.tonalIcon(
-      onPressed: available && enabled ? () => _openSession(expert, type) : null,
+      onPressed: showAvailability && available && !_openingSession
+          ? () => _openSession(expert, type)
+          : null,
       icon: Icon(chat ? Icons.chat_bubble_outline : Icons.phone_outlined),
       label: Text(label, textAlign: TextAlign.center),
     );
@@ -376,10 +386,15 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
 }
 
 class _ExpertHeader extends StatelessWidget {
-  const _ExpertHeader({required this.expert, this.profile});
+  const _ExpertHeader({
+    required this.expert,
+    required this.showAvailability,
+    this.profile,
+  });
 
   final PujaExpert expert;
   final ExpertProfile? profile;
+  final bool showAvailability;
 
   @override
   Widget build(BuildContext context) {
@@ -397,20 +412,21 @@ class _ExpertHeader extends StatelessWidget {
           const SizedBox(height: 4),
           const Text('Professional Puja Expert'),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 16,
-            runSpacing: 6,
-            children: [
-              ExpertAvailabilityLabel(
-                expert: expert,
-                type: ConsultationType.chat,
-              ),
-              ExpertAvailabilityLabel(
-                expert: expert,
-                type: ConsultationType.voice,
-              ),
-            ],
-          ),
+          if (showAvailability)
+            Wrap(
+              spacing: 16,
+              runSpacing: 6,
+              children: [
+                ExpertAvailabilityLabel(
+                  expert: expert,
+                  type: ConsultationType.chat,
+                ),
+                ExpertAvailabilityLabel(
+                  expert: expert,
+                  type: ConsultationType.voice,
+                ),
+              ],
+            ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 12,

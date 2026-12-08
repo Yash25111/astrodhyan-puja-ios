@@ -103,6 +103,7 @@ void main() {
       });
       final storage = LocalStorage();
       final paths = <String>[];
+      Completer<http.Response>? profileRefresh;
       final service = HttpService(
         storage: storage,
         client: MockClient((request) async {
@@ -110,6 +111,9 @@ void main() {
           paths.add(path);
           if (path == '/api/user/transactions/walletHistory') {
             return _walletResponse(100);
+          }
+          if (path == '/api/user/experts/expert-1' && profileRefresh != null) {
+            return profileRefresh.future;
           }
           return http.Response(
             jsonEncode({
@@ -193,7 +197,10 @@ void main() {
       await tester.pump();
       expect(find.text('Chat · Offline'), findsOneWidget);
       expect(find.text('Call · Offline'), findsOneWidget);
-      connection.applyExpertStatus({'expert_id': 'expert-1', 'status': 'free'});
+      connection.applyExpertStatus({
+        'expert_id': 'expert-1',
+        'status': 'online',
+      });
       await tester.pump();
       await tester.tap(find.text('Chat · ₹15/min'));
       await tester.pumpAndSettle();
@@ -253,6 +260,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ConsultationScreen), findsOneWidget);
       expect(find.text('Voice call'), findsNothing);
+
+      // The socket still has both channels online from before the call.
+      profileRefresh = Completer<http.Response>();
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Expert profile'), findsOneWidget);
+      expect(find.text('Chat Online'), findsNothing);
+      expect(find.text('Call Online'), findsNothing);
+
+      profileRefresh.complete(_profileResponse(online: false));
+      await tester.pumpAndSettle();
+      expect(find.text('Chat Offline'), findsOneWidget);
+      expect(find.text('Call Offline'), findsOneWidget);
+      for (final label in ['Chat · Offline', 'Call · Offline']) {
+        final button = find.ancestor(
+          of: find.text(label),
+          matching: find.bySubtype<FilledButton>(),
+        );
+        expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      }
+
+      connection.applyExpertStatus({'expert_id': 'expert-1', 'status': 'free'});
+      await tester.pump();
+      expect(find.text('Chat · Offline'), findsOneWidget);
+      expect(find.text('Call · Offline'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
@@ -398,18 +431,19 @@ Future<void> _openProfile(WidgetTester tester, MockClient client) async {
   await tester.pumpAndSettle();
 }
 
-http.Response _profileResponse({int voiceRate = 20}) => _json({
-  'data': {
-    'expert': {
-      '_id': 'expert-1',
-      'name': 'First Expert',
-      'is_chat_online': 'on',
-      'is_voice_online': 'on',
-      'per_min_chat': 15,
-      'per_min_voice_call': voiceRate,
-    },
-  },
-});
+http.Response _profileResponse({int voiceRate = 20, bool online = true}) =>
+    _json({
+      'data': {
+        'expert': {
+          '_id': 'expert-1',
+          'name': 'First Expert',
+          'is_chat_online': online ? 'on' : 'off',
+          'is_voice_online': online ? 'on' : 'off',
+          'per_min_chat': 15,
+          'per_min_voice_call': voiceRate,
+        },
+      },
+    });
 
 http.Response _walletResponse(num balance) => _json({
   'data': {'currentBalance': balance, 'walletHistory': []},

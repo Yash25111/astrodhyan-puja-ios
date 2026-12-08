@@ -105,6 +105,7 @@ class ConsultationSocket {
   final _events = StreamController<ConsultationSignal>.broadcast();
   final _managerListeners = <void Function()>[];
   final _expertStatuses = ValueNotifier<Map<String, ExpertStatusUpdate>>({});
+  final _pendingProfileUpdates = <String, void Function(ExpertStatusUpdate)>{};
   ValueListenable<Map<String, ExpertStatusUpdate>> get expertStatuses =>
       _expertStatuses;
   io.Socket? _socket;
@@ -115,6 +116,7 @@ class ConsultationSocket {
   void setUser(String? userId) {
     if (_closed || _userId == userId) return;
     _disconnect();
+    _pendingProfileUpdates.clear();
     _expertStatuses.value = {};
     _userId = userId;
     if (userId == null) {
@@ -245,6 +247,39 @@ class ConsultationSocket {
     return status == null ? expert : expert.withStatus(status);
   }
 
+  Future<ExpertProfile> refreshExpertProfile(
+    PujaExpert summary,
+    Future<ExpertProfile> Function(PujaExpert) loadProfile,
+  ) async {
+    final id = summary.id;
+    var updates = ExpertStatusUpdate(expertId: id);
+    void collect(ExpertStatusUpdate patch) {
+      updates = updates.merge(patch);
+    }
+
+    _pendingProfileUpdates[id] = collect;
+    try {
+      final profile = await loadProfile(resolveExpert(summary));
+      if (_pendingProfileUpdates[id] == collect) {
+        // The profile replaces cached presence. Channel updates received while
+        // it was loading take precedence over the corresponding API values.
+        final expert = profile.expert;
+        final status = ExpertStatusUpdate(
+          expertId: id,
+          chatOnline: expert.chatOnline,
+          voiceOnline: expert.voiceOnline,
+          busy: expert.isBusy,
+        ).merge(updates);
+        _expertStatuses.value = {..._expertStatuses.value, id: status};
+      }
+      return profile;
+    } finally {
+      if (_pendingProfileUpdates[id] == collect) {
+        _pendingProfileUpdates.remove(id);
+      }
+    }
+  }
+
   /// Accepts both the reference app's channel events and full status payloads.
   /// Busy disables contact without discarding either channel's online state.
   void applyExpertStatus(Map<String, dynamic> data) {
@@ -255,7 +290,8 @@ class ConsultationSocket {
     if (id == null) return;
     final status = nonEmptyText(data['status'])?.toLowerCase();
     final channel = nonEmptyText(data['call_type'])?.toLowerCase();
-    final online = _onlineValue(status);
+    // A session can become free while either channel remains offline.
+    final online = status == 'free' ? null : _onlineValue(status);
     final chat =
         _onlineValue(data['is_chat_online'] ?? data['chat_available']) ??
         (channel == null || channel == 'chat' ? online : null);
@@ -266,7 +302,9 @@ class ConsultationSocket {
     if (busy == null) {
       if (status == 'busy') {
         busy = true;
-      } else if (online == true || (channel == null && online == false)) {
+      } else if (status == 'free' ||
+          online == true ||
+          (channel == null && online == false)) {
         busy = false;
       }
     }
@@ -277,6 +315,7 @@ class ConsultationSocket {
       voiceOnline: voice,
       busy: busy,
     );
+    _pendingProfileUpdates[id]?.call(patch);
     _expertStatuses.value = {
       ..._expertStatuses.value,
       id: _expertStatuses.value[id]?.merge(patch) ?? patch,
@@ -342,6 +381,7 @@ class ConsultationSocket {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _pendingProfileUpdates.clear();
     _disconnect();
     _userId = null;
     await _events.close();

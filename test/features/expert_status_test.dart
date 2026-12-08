@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:puja_experts/features/expert_consultation/data/consultation_signaling.dart';
 import 'package:puja_experts/features/expert_consultation/domain/consultation.dart';
@@ -79,6 +81,51 @@ void main() {
       expect(socket.resolveExpert(disabled).canCall, isTrue);
       socket.applyExpertStatus({'expert_id': 'expert-1', 'status': 'unknown'});
       expect(socket.resolveExpert(disabled).canCall, isTrue);
+    },
+  );
+
+  test('free clears busy without turning offline channels on', () {
+    socket.applyExpertStatus({'expert_id': 'expert-1', 'status': 'offline'});
+    socket.applyExpertStatus({'expert_id': 'expert-1', 'status': 'busy'});
+    socket.applyExpertStatus({'expert_id': 'expert-1', 'status': 'free'});
+
+    final available = socket.resolveExpert(expert);
+    expect(available.isBusy, isFalse);
+    expect(available.canChat, isFalse);
+    expect(available.canCall, isFalse);
+  });
+
+  test(
+    'profile refresh preserves only live changes made during the request',
+    () async {
+      socket.applyExpertStatus({'expert_id': 'expert-1', 'status': 'online'});
+      final response = Completer<ExpertProfile>();
+      final refresh = socket.refreshExpertProfile(expert, (summary) {
+        expect(summary.canChat, isTrue);
+        expect(summary.canCall, isTrue);
+        return response.future;
+      });
+
+      socket.applyExpertStatus({
+        'expert_id': 'expert-1',
+        'status': 'online',
+        'call_type': 'voice',
+      });
+      response.complete(
+        const ExpertProfile(
+          expert: PujaExpert(
+            id: 'expert-1',
+            name: 'Professional',
+            canChat: false,
+            canCall: false,
+          ),
+        ),
+      );
+      await refresh;
+
+      final available = socket.resolveExpert(expert);
+      expect(available.canChat, isFalse);
+      expect(available.canCall, isTrue);
     },
   );
 
