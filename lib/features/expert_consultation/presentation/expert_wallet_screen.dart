@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../services/payment_service.dart';
 import '../../../widgets/app_appbar.dart';
 import '../../../widgets/app_card.dart';
 import '../data/expert_account_repository.dart';
@@ -9,14 +8,9 @@ import 'expert_account_widgets.dart';
 import 'expert_recharge_screen.dart';
 
 class ExpertWalletScreen extends StatefulWidget {
-  const ExpertWalletScreen({
-    super.key,
-    required this.repository,
-    this.createPaymentService,
-  });
+  const ExpertWalletScreen({super.key, required this.repository});
 
   final ExpertAccountRepository repository;
-  final PaymentService Function()? createPaymentService;
 
   @override
   State<ExpertWalletScreen> createState() => _ExpertWalletScreenState();
@@ -49,7 +43,6 @@ class _ExpertWalletScreenState extends State<ExpertWalletScreen>
         builder: (_) => ExpertRechargeScreen(
           repository: widget.repository,
           storage: widget.repository.http.storage,
-          createPaymentService: widget.createPaymentService,
         ),
       ),
     );

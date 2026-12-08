@@ -197,6 +197,7 @@ class ExpertAccountRepository {
     }
     return ExpertRechargeOrder(
       id: id,
+      key: _text(data['key'] ?? root['key']),
       amount: amount,
       gst: gst,
       bonus: _number(data['bonus']) ?? 0,

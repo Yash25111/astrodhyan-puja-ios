@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/storage/local_storage.dart';
 import '../../../services/payment_service.dart';
@@ -17,12 +18,10 @@ class ExpertRechargeScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.storage,
-    this.createPaymentService,
   });
 
   final ExpertAccountRepository repository;
   final LocalStorage storage;
-  final PaymentService Function()? createPaymentService;
 
   @override
   State<ExpertRechargeScreen> createState() => _ExpertRechargeScreenState();
@@ -33,7 +32,6 @@ class _ExpertRechargeScreenState extends State<ExpertRechargeScreen> {
   final _amount = TextEditingController();
   late Future<ExpertRechargeOptions> _options;
   ExpertRechargeOffer? _selected;
-  PaymentService? _payment;
   bool _paying = false;
 
   @override
@@ -45,7 +43,6 @@ class _ExpertRechargeScreenState extends State<ExpertRechargeScreen> {
   @override
   void dispose() {
     _amount.dispose();
-    _payment?.dispose();
     super.dispose();
   }
 
@@ -97,18 +94,14 @@ class _ExpertRechargeScreenState extends State<ExpertRechargeScreen> {
       if (approved != true || !mounted) return;
       final contact = await widget.storage.getString(LocalStorage.phone) ?? '';
       if (!mounted) return;
-      _payment ??= widget.createPaymentService?.call() ?? PaymentService();
-      final result = await _payment!.startCheckout(
+      final result = await context.read<PaymentService>().startCheckout(
+        purpose: PaymentPurpose.walletRecharge,
         orderId: order.id,
         amountInRupees: order.total,
         contact: contact,
-        key: const String.fromEnvironment(
-          'PUJA_EXPERT_RAZORPAY_KEY',
-          defaultValue: PaymentService.liveKey,
-        ),
-        description: 'Astrodhyaan wallet recharge',
+        orderKey: order.key,
       );
-      if (result.paymentId.isEmpty || result.orderId != order.id) {
+      if (result.orderId.isEmpty) {
         throw const PaymentException(
           'Payment confirmation could not be matched. Please refresh your wallet.',
         );

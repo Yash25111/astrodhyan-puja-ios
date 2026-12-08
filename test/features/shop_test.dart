@@ -15,6 +15,8 @@ import 'package:puja_experts/features/shop/presentation/shop_cart_screen.dart';
 import 'package:puja_experts/features/shop/presentation/shop_checkout_screen.dart';
 import 'package:puja_experts/features/shop/presentation/shop_screen.dart';
 import 'package:puja_experts/features/shop/presentation/shop_widgets.dart';
+import 'package:puja_experts/services/payment_gateway.dart';
+import 'package:puja_experts/services/payment_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -223,7 +225,7 @@ void main() {
   }
 
   testWidgets(
-    'shop opens a product, adds it to the cart and uses the server payment total',
+    'cart checkout creates an order and pays the server total in one tap',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -326,9 +328,16 @@ void main() {
 
       final httpService = HttpService(storage: LocalStorage(), client: client);
       addTearDown(httpService.dispose);
+      final gateway = _ShopGateway();
       await tester.pumpWidget(
-        RepositoryProvider(
-          create: (_) => ShopRepository(httpService),
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider(create: (_) => ShopRepository(httpService)),
+            RepositoryProvider<PaymentService>(
+              create: (_) => PaymentService(gateway: gateway),
+              dispose: (payment) => payment.dispose(),
+            ),
+          ],
           child: const MaterialApp(home: ShopScreen()),
         ),
       );
@@ -442,16 +451,22 @@ void main() {
       expect(find.text('Add ₹75 more for free delivery'), findsOneWidget);
       expect(find.text('Coupon discount (4% off)'), findsOneWidget);
       expect(find.text('₹516'), findsNWidgets(2));
-      await tester.tap(find.text('Review payment'));
+      expect(gateway.options, isNull);
+      final pay = find.text('Create Order & Pay');
+      await tester.tap(pay);
+      await tester.tap(pay);
       await tester.pumpAndSettle();
-
-      expect(find.text('Pay ₹524.99'), findsOneWidget);
       expect(
         requests.where(
           (route) => route == 'POST /api/user/payment/create_product_order',
         ),
         hasLength(1),
       );
+      expect(gateway.opens, 1);
+      expect(gateway.options?['order_id'], 'order-1');
+      expect(gateway.options?['amount'], 52499);
+      expect(gateway.options?['key'], 'rzp_test_shop');
+      expect(find.text('Payment submitted'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -646,14 +661,18 @@ void main() {
   });
 
   testWidgets(
-    'Buy Now updates the displayed quantity and submits that quantity',
+    'Buy Now pays the selected quantity and reuses the order after cancellation',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
+      var ordersCreated = 0;
       final client = MockClient((request) async {
+        if (request.url.path == '/api/user/payment/create_product_order') {
+          ordersCreated++;
+        }
         final payload = switch (request.url.path) {
           '/api/user/address/' => addressResponse,
           '/api/user/delivery/estimateCharges' => _quote(
@@ -673,9 +692,16 @@ void main() {
       });
       final httpService = HttpService(storage: LocalStorage(), client: client);
       addTearDown(httpService.dispose);
+      final gateway = _ShopGateway(cancelFirstAttempt: true);
       await tester.pumpWidget(
-        RepositoryProvider(
-          create: (_) => ShopRepository(httpService),
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider(create: (_) => ShopRepository(httpService)),
+            RepositoryProvider<PaymentService>(
+              create: (_) => PaymentService(gateway: gateway),
+              dispose: (payment) => payment.dispose(),
+            ),
+          ],
           child: MaterialApp(
             home: ShopCheckoutScreen(
               product: ShopProduct.fromJson(listing),
@@ -696,9 +722,19 @@ void main() {
       expect(find.text('₹897'), findsOneWidget);
       expect(find.text('Add ₹50 more for free delivery'), findsOneWidget);
 
-      await tester.tap(find.text('Review payment'));
+      await tester.tap(find.text('Create Order & Pay'));
       await tester.pumpAndSettle();
-      expect(find.text('Pay ₹524.99'), findsOneWidget);
+      expect(ordersCreated, 1);
+      expect(gateway.opens, 1);
+      expect(gateway.options?['amount'], 52499);
+      expect(find.text('Payment was cancelled.'), findsOneWidget);
+
+      await tester.tap(find.text('Pay ₹524.99'));
+      await tester.pumpAndSettle();
+      expect(ordersCreated, 1);
+      expect(gateway.opens, 2);
+      expect(gateway.options?['order_id'], 'order-1');
+      expect(find.text('Payment submitted'), findsOneWidget);
     },
   );
 
@@ -890,6 +926,7 @@ Map<String, dynamic> _order(
   return {
     'order': {'id': 'order-1', 'amount': 52499, 'currency': 'INR'},
     'transactionId': 'transaction-1',
+    'key': 'rzp_test_shop',
   };
 }
 
@@ -932,4 +969,26 @@ void _expectBadgeAtTopRight(WidgetTester tester, Finder image) {
   expect(photo.contains(badge.bottomRight), isTrue);
   expect(badge.center.dx, greaterThan(photo.center.dx));
   expect(badge.center.dy, lessThan(photo.center.dy));
+}
+
+class _ShopGateway extends PaymentGateway {
+  _ShopGateway({this.cancelFirstAttempt = false});
+
+  final bool cancelFirstAttempt;
+  Map<String, dynamic>? options;
+  int opens = 0;
+
+  @override
+  Future<PaymentResult> open(Map<String, dynamic> options) async {
+    this.options = options;
+    opens++;
+    if (cancelFirstAttempt && opens == 1) {
+      throw const PaymentException('Payment was cancelled.');
+    }
+    return PaymentResult(
+      paymentId: 'payment-1',
+      orderId: options['order_id'] as String,
+      signature: 'test-signature',
+    );
+  }
 }

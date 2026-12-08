@@ -38,12 +38,11 @@ class _PujaBookingScreenState extends State<PujaBookingScreen> {
   final formKey = GlobalKey<FormState>();
   final selectedOfferings = <String>{};
   final storage = LocalStorage();
-  late final PaymentService paymentService;
+  bool _paying = false;
   late final List<_MemberForm> members;
   @override
   void initState() {
     super.initState();
-    paymentService = PaymentService();
     members = List.generate(
       widget.data.members.clamp(1, 10).toInt(),
       (_) => _MemberForm(),
@@ -52,7 +51,6 @@ class _PujaBookingScreenState extends State<PujaBookingScreen> {
 
   @override
   void dispose() {
-    paymentService.dispose();
     for (final member in members) {
       member.dispose();
     }
@@ -106,15 +104,17 @@ class _PujaBookingScreenState extends State<PujaBookingScreen> {
   }
 
   Future<void> _openPayment(OrderResult order) async {
-    final contact = await storage.getString(LocalStorage.phone) ?? '';
-    if (!mounted) return;
+    if (_paying) return;
+    setState(() => _paying = true);
     try {
-      final result = await paymentService.startCheckout(
+      final contact = await storage.getString(LocalStorage.phone) ?? '';
+      if (!mounted) return;
+      final result = await context.read<PaymentService>().startCheckout(
+        purpose: PaymentPurpose.pujaBooking,
         orderId: order.orderId,
         amountInRupees: order.totalAmount,
         contact: contact,
-        key: PaymentService.liveKey,
-        description: 'Pooja Booking Payment',
+        orderKey: order.key,
       );
       if (!mounted) return;
       Navigator.pushNamed(
@@ -134,6 +134,8 @@ class _PujaBookingScreenState extends State<PujaBookingScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _paying = false);
     }
   }
 
@@ -382,7 +384,7 @@ class _PujaBookingScreenState extends State<PujaBookingScreen> {
               BlocBuilder<BookingBloc, BookingState>(
                 builder: (context, state) => AppButton(
                   text: 'Create Order & Pay',
-                  loading: state.loading,
+                  loading: state.loading || _paying,
                   width: double.infinity,
                   onPressed: _createOrder,
                 ),

@@ -182,7 +182,12 @@ void main() {
             'offerId': 'offer-1',
           });
           return _response({
-            'data': {'razorpayOrder': 'order-1', 'gst': 18, 'bonus': 10},
+            'data': {
+              'razorpayOrder': 'order-1',
+              'gst': 18,
+              'bonus': 10,
+              'key': 'rzp_test_wallet',
+            },
           });
         }
         return _response({
@@ -199,13 +204,16 @@ void main() {
         });
       });
       await tester.pumpWidget(
-        MaterialApp(
-          home: ExpertWalletScreen(
-            repository: ExpertAccountRepository(
-              service,
-              const ConsultationConfig(),
+        RepositoryProvider<PaymentService>(
+          create: (_) => PaymentService(gateway: gateway),
+          dispose: (payment) => payment.dispose(),
+          child: MaterialApp(
+            home: ExpertWalletScreen(
+              repository: ExpertAccountRepository(
+                service,
+                const ConsultationConfig(),
+              ),
             ),
-            createPaymentService: () => PaymentService(gateway: gateway),
           ),
         ),
       );
@@ -227,9 +235,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(gateway.checkout?['amount'], 11800);
       expect(gateway.checkout?['order_id'], 'order-1');
+      expect(gateway.checkout?['key'], 'rzp_test_wallet');
       expect(find.text('₹100'), findsOneWidget);
       expect(walletReads, 2);
       expect(find.text('₹210'), findsNothing);
+      expect(gateway.disposed, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
       expect(gateway.disposed, isTrue);
       expect(tester.takeException(), isNull);
     },

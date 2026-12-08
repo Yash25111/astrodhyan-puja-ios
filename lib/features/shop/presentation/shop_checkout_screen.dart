@@ -39,7 +39,6 @@ class ShopCheckoutScreen extends StatefulWidget {
 class _ShopCheckoutScreenState extends State<ShopCheckoutScreen> {
   late final _repository = context.read<ShopRepository>();
   final _couponInput = TextEditingController();
-  PaymentService? _payment;
   ShopAddress? _address;
   ShopDelivery? _delivery;
   ShopCoupon? _coupon;
@@ -74,8 +73,9 @@ class _ShopCheckoutScreenState extends State<ShopCheckoutScreen> {
   }
 
   bool get _busy => _processing || _applyingCoupon;
-  bool get _canReview =>
+  bool get _canPay =>
       !_busy &&
+      _paymentResult == null &&
       _address != null &&
       !_loadingAddress &&
       _addressError == null &&
@@ -91,7 +91,6 @@ class _ShopCheckoutScreenState extends State<ShopCheckoutScreen> {
   @override
   void dispose() {
     _couponInput.dispose();
-    _payment?.dispose();
     super.dispose();
   }
 
@@ -190,37 +189,29 @@ class _ShopCheckoutScreenState extends State<ShopCheckoutScreen> {
     }
   }
 
-  Future<void> _reviewOrder() async {
+  Future<void> _pay() async {
     final address = _address;
-    if (address == null || !_canReview) return;
+    if (address == null || !_canPay) return;
     FocusScope.of(context).unfocus();
     setState(() => _processing = true);
     try {
-      final order = await _repository.createOrder(
-        addressId: address.id,
-        productId: widget.product?.id,
-        quantity: _quantity,
-        coupon: _coupon?.code,
-      );
-      if (mounted) setState(() => _order = order);
-    } catch (error) {
-      if (mounted) AppSnackBar.error(context, error.toString());
-    } finally {
-      if (mounted) setState(() => _processing = false);
-    }
-  }
+      final order =
+          _order ??
+          await _repository.createOrder(
+            addressId: address.id,
+            productId: widget.product?.id,
+            quantity: _quantity,
+            coupon: _coupon?.code,
+          );
+      if (!mounted) return;
+      if (_order == null) setState(() => _order = order);
 
-  Future<void> _pay(ShopPaymentOrder order) async {
-    if (_busy) return;
-    setState(() => _processing = true);
-    try {
-      final payment = _payment ??= PaymentService();
-      final result = await payment.startCheckout(
+      final result = await context.read<PaymentService>().startCheckout(
+        purpose: PaymentPurpose.shopOrder,
         orderId: order.id,
         amountInRupees: order.total,
-        contact: _address?.phone ?? '',
-        key: order.key.isEmpty ? PaymentService.liveKey : order.key,
-        description: 'Astrodhyaan shop order',
+        contact: address.phone,
+        orderKey: order.key,
       );
       if (mounted) setState(() => _paymentResult = result);
     } catch (error) {
@@ -292,14 +283,10 @@ class _ShopCheckoutScreenState extends State<ShopCheckoutScreen> {
                 ),
               AppButton(
                 text: order == null
-                    ? 'Review payment'
+                    ? 'Create Order & Pay'
                     : 'Pay ${shopMoney(order.total)}',
                 loading: _processing,
-                onPressed: !_canReview
-                    ? null
-                    : order == null
-                    ? _reviewOrder
-                    : () => _pay(order),
+                onPressed: _canPay ? _pay : null,
               ),
             ],
           ),

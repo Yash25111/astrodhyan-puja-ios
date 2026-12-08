@@ -77,9 +77,11 @@ class ExpertRechargeOrder {
     required this.amount,
     required this.gst,
     required this.bonus,
+    this.key = '',
   });
 
   final String id;
+  final String key;
   final int amount;
   final num gst;
   final num bonus;

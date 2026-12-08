@@ -33,11 +33,14 @@ class RazorpayWebGateway extends PaymentGateway {
 
     final checkoutOptions = Map<String, dynamic>.from(options)
       ..['handler'] = ((JSObject response) {
-        _onSuccess(response);
+        _onSuccess(completer, response);
       }).toJS
       ..['modal'] = {
         'ondismiss': (() {
-          _completeError(const PaymentException('Payment was cancelled.'));
+          _completeError(
+            completer,
+            const PaymentException('Payment was cancelled.'),
+          );
         }).toJS,
       };
 
@@ -53,6 +56,7 @@ class RazorpayWebGateway extends PaymentGateway {
               ? ''
               : _propertyAsString(error, 'description').trim();
           _completeError(
+            completer,
             PaymentException(
               description.isNotEmpty
                   ? description
@@ -64,6 +68,7 @@ class RazorpayWebGateway extends PaymentGateway {
       razorpay.callMethod<JSAny?>('open'.toJS);
     } catch (error) {
       _completeError(
+        completer,
         PaymentException('Unable to open payment gateway: $error'),
       );
     }
@@ -71,12 +76,13 @@ class RazorpayWebGateway extends PaymentGateway {
     return completer.future;
   }
 
-  void _onSuccess(JSObject response) {
+  void _onSuccess(Completer<PaymentResult> completer, JSObject response) {
     final paymentId = _propertyAsString(response, 'razorpay_payment_id');
     final orderId = _propertyAsString(response, 'razorpay_order_id');
     final signature = _propertyAsString(response, 'razorpay_signature');
 
     _completeSuccess(
+      completer,
       PaymentResult(
         paymentId: paymentId,
         orderId: orderId,
@@ -89,22 +95,28 @@ class RazorpayWebGateway extends PaymentGateway {
     return object[property].dartify()?.toString() ?? '';
   }
 
-  void _completeSuccess(PaymentResult result) {
-    final completer = _completer;
+  void _completeSuccess(
+    Completer<PaymentResult> completer,
+    PaymentResult result,
+  ) {
+    if (!identical(_completer, completer)) return;
     _completer = null;
-    if (completer != null && !completer.isCompleted) {
-      completer.complete(result);
-    }
+    completer.complete(result);
   }
 
-  void _completeError(Object error) {
-    final completer = _completer;
+  void _completeError(Completer<PaymentResult> completer, Object error) {
+    if (!identical(_completer, completer)) return;
     _completer = null;
-    if (completer != null && !completer.isCompleted) {
-      completer.completeError(error);
-    }
+    completer.completeError(error);
   }
 
   @override
-  void dispose() {}
+  void dispose() {
+    if (_completer case final completer?) {
+      _completeError(
+        completer,
+        const PaymentException('Payment checkout closed.'),
+      );
+    }
+  }
 }

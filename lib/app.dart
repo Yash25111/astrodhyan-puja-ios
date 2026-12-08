@@ -19,6 +19,7 @@ import 'presentation/bloc/history/history_bloc.dart';
 import 'presentation/bloc/profile/profile_bloc.dart';
 import 'presentation/bloc/puja/puja_bloc.dart';
 import 'presentation/router/app_router.dart';
+import 'services/payment_service.dart';
 class PujaApp extends StatefulWidget {
   const PujaApp({
     super.key
@@ -62,6 +63,10 @@ class _PujaAppState extends State<PujaApp> {
     RepositoryProvider.value(value: bookingRepository),
     RepositoryProvider.value(value: profileRepository),
     RepositoryProvider(create: (_) => ShopRepository(http)),
+    RepositoryProvider<PaymentService>(
+      create: (_) => PaymentService(),
+      dispose: (payment) => payment.dispose(),
+    ),
     RepositoryProvider(create: (_) => ExpertDirectory(http, consultationConfig)),
     if (ConsultationConnection.isSupported)
       RepositoryProvider.value(value: consultationSocket),
