@@ -12,6 +12,7 @@ class ConsultationState {
     this.phase = ConsultationPhase.connecting,
     this.messages = const [],
     this.connected = false,
+    this.wasAccepted = false,
     this.expertTyping = false,
     this.expertInAudio = false,
     this.muted = false,
@@ -24,6 +25,7 @@ class ConsultationState {
   final ConsultationPhase phase;
   final List<ConsultationMessage> messages;
   final bool connected;
+  final bool wasAccepted;
   final bool expertTyping;
   final bool expertInAudio;
   final bool muted;
@@ -38,6 +40,7 @@ class ConsultationState {
     ConsultationPhase? phase,
     List<ConsultationMessage>? messages,
     bool? connected,
+    bool? wasAccepted,
     bool? expertTyping,
     bool? expertInAudio,
     bool? muted,
@@ -49,6 +52,7 @@ class ConsultationState {
     phase: phase ?? this.phase,
     messages: messages ?? this.messages,
     connected: connected ?? this.connected,
+    wasAccepted: wasAccepted ?? this.wasAccepted,
     expertTyping: expertTyping ?? this.expertTyping,
     expertInAudio: expertInAudio ?? this.expertInAudio,
     muted: muted ?? this.muted,
@@ -234,11 +238,14 @@ class ConsultationCubit extends Cubit<ConsultationState> {
     if (maximumMinutes > 0) {
       _deadline = _answeredAt!.add(Duration(minutes: maximumMinutes));
     }
-    if (type == ConsultationType.chat) {
-      emit(state.copyWith(phase: ConsultationPhase.active));
-    } else {
-      emit(state.copyWith(phase: ConsultationPhase.joiningAudio));
-    }
+    emit(
+      state.copyWith(
+        wasAccepted: true,
+        phase: type == ConsultationType.chat
+            ? ConsultationPhase.active
+            : ConsultationPhase.joiningAudio,
+      ),
+    );
     _tick();
     _sessionTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     if (type == ConsultationType.chat) {

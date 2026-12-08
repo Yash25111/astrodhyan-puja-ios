@@ -13,7 +13,6 @@ import '../../../widgets/app_heading.dart';
 import '../../../widgets/app_key_value.dart';
 import '../../../widgets/app_rating.dart';
 import '../../../widgets/app_snackbar.dart';
-import '../../../widgets/app_text_button.dart';
 import '../../../widgets/app_text_field.dart';
 import '../../../widgets/status_pill.dart';
 import '../data/shop_repository.dart';
@@ -67,7 +66,7 @@ class _ShopOrderDetailsScreenState extends State<ShopOrderDetailsScreen> {
   Future<void> _review(ShopOrderDetails details) async {
     if (_submitting || _submittedRating != null) return;
     final item = details.product;
-    final review = await showDialog<({int rating, String text})>(
+    final review = await AppDialog.show<({int rating, String text})>(
       context: context,
       builder: (_) => _ShopReviewDialog(productName: item.name),
     );
@@ -516,32 +515,34 @@ class _ShopReviewDialogState extends State<_ShopReviewDialog> {
   @override
   Widget build(BuildContext context) => AppDialog(
     title: 'Review this product',
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppConstants.gapMedium,
-        children: [
-          if (widget.productName.isNotEmpty) Text(widget.productName),
-          AppRating(
+    icon: Icons.star_outline,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppConstants.gapMedium,
+      children: [
+        if (widget.productName.isNotEmpty) Text(widget.productName),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: AppRating(
             rating: _rating,
             allowInteraction: true,
             onRatingChanged: (rating) => setState(() => _rating = rating),
           ),
-          AppTextField(
-            controller: _review,
-            labelText: 'Write your review',
-            maxLines: 3,
-            onChanged: (text) =>
-                setState(() => _hasReview = text.trim().isNotEmpty),
-          ),
-        ],
-      ),
+        ),
+        AppTextField(
+          controller: _review,
+          labelText: 'Write your review',
+          maxLines: 3,
+          onChanged: (text) =>
+              setState(() => _hasReview = text.trim().isNotEmpty),
+        ),
+      ],
     ),
     actions: [
-      AppTextButton(text: 'Cancel', onPressed: () => Navigator.pop(context)),
-      AppTextButton(
-        text: 'Submit review',
+      AppDialogAction(label: 'Cancel', onPressed: () => Navigator.pop(context)),
+      AppDialogAction.primary(
+        label: 'Submit review',
         onPressed: _rating == 0 || !_hasReview
             ? null
             : () => Navigator.pop(context, (

@@ -146,8 +146,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<TextButton>(
-              find.widgetWithText(TextButton, 'Submit review'),
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Submit review'),
             )
             .onPressed,
         isNull,

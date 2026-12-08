@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_endpoints.dart';
+import '../../../widgets/app_dialog.dart';
 import '../data/puja_message_parser.dart';
 import '../domain/consultation.dart';
 import 'puja_message_content.dart';
@@ -195,11 +196,21 @@ class _ChatPhoto extends StatelessWidget {
       return const Text('Photo unavailable');
     }
     return InkWell(
-      onTap: () => showDialog<void>(
+      onTap: () => AppDialog.show<void>(
         context: context,
-        builder: (_) => Dialog(
-          clipBehavior: Clip.antiAlias,
-          child: InteractiveViewer(child: _image()),
+        builder: (dialogContext) => AppDialog(
+          title: 'Chat photo',
+          content: SizedBox(
+            width: double.infinity,
+            height: MediaQuery.sizeOf(dialogContext).height * 0.55,
+            child: InteractiveViewer(child: Center(child: _image())),
+          ),
+          actions: [
+            AppDialogAction.primary(
+              label: 'Close',
+              onPressed: () => Navigator.pop(dialogContext),
+            ),
+          ],
         ),
       ),
       child: ConstrainedBox(

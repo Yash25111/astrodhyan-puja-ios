@@ -41,19 +41,20 @@ class _ShopAddressScreenState extends State<ShopAddressScreen> {
   }
 
   Future<void> _delete(ShopAddress address) async {
-    final confirm = await showDialog<bool>(
+    final confirm = await AppDialog.show<bool>(
       context: context,
-      builder: (context) => AppDialog(
+      builder: (dialogContext) => AppDialog(
         title: 'Remove this address?',
+        icon: Icons.location_off_outlined,
         content: Text(address.formatted),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+          AppDialogAction(
+            label: 'Cancel',
+            onPressed: () => Navigator.pop(dialogContext, false),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
+          AppDialogAction.destructive(
+            label: 'Remove',
+            onPressed: () => Navigator.pop(dialogContext, true),
           ),
         ],
       ),

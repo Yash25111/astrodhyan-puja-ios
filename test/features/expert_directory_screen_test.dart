@@ -226,6 +226,7 @@ void main() {
       expect(find.byType(ConsultationScreen), findsOneWidget);
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
+      expect(find.text('Rate your expert'), findsNothing);
       expect(find.text('Expert profile'), findsOneWidget);
 
       const permissions = MethodChannel(

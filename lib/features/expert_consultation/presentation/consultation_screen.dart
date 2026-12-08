@@ -22,6 +22,14 @@ class ConsultationScreen extends StatefulWidget {
 
 class _ConsultationScreenState extends State<ConsultationScreen>
     with WidgetsBindingObserver {
+  bool _leaving = false;
+
+  void _done(ConsultationState state) {
+    if (_leaving) return;
+    _leaving = true;
+    Navigator.of(context).pop(state.wasAccepted);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -163,7 +171,7 @@ class _ConsultationScreenState extends State<ConsultationScreen>
                           ? SizedBox(
                               width: double.infinity,
                               child: FilledButton(
-                                onPressed: () => Navigator.pop(context),
+                                onPressed: () => _done(state),
                                 child: const Text('Done'),
                               ),
                             )

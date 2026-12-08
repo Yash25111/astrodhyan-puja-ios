@@ -18,6 +18,7 @@ class AppTextField extends StatelessWidget {
   final bool enabled;
   final bool readOnly;
   final int? maxLines;
+  final int? maxLength;
   final String? errorText;
   const AppTextField({
     super.key,
@@ -36,6 +37,7 @@ class AppTextField extends StatelessWidget {
     this.enabled = true,
     this.readOnly = false,
     this.maxLines = 1,
+    this.maxLength,
     this.errorText,
   });
   @override
@@ -53,6 +55,7 @@ class AppTextField extends StatelessWidget {
       enabled: enabled,
       readOnly: readOnly,
       maxLines: obscureText ? 1 : maxLines,
+      maxLength: maxLength,
       decoration: InputDecoration(
         hintText: hintText,
         labelText: labelText,

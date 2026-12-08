@@ -1,17 +1,22 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:puja_experts/core/network/http_service.dart';
 import 'package:puja_experts/core/storage/local_storage.dart';
 import 'package:puja_experts/features/expert_consultation/application/consultation_cubit.dart';
 import 'package:puja_experts/features/expert_consultation/data/consultation_signaling.dart';
+import 'package:puja_experts/features/expert_consultation/data/expert_account_repository.dart';
 import 'package:puja_experts/features/expert_consultation/data/expert_directory.dart';
 import 'package:puja_experts/features/expert_consultation/data/voice_audio.dart';
 import 'package:puja_experts/features/expert_consultation/domain/consultation.dart';
 import 'package:puja_experts/features/expert_consultation/presentation/consultation_screen.dart';
+import 'package:puja_experts/features/expert_consultation/presentation/expert_rating_dialog.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('the outgoing call shows the expert and can be cancelled', (
@@ -62,6 +67,119 @@ void main() {
     expect(find.text('Done'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Done offers a review after accepted chat and preserves the draft on retry',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        LocalStorage.accessToken: 'test-token',
+      });
+      final requests = <http.Request>[];
+      final session = _Session(
+        ConsultationType.chat,
+        client: MockClient((request) async {
+          requests.add(request);
+          return requests.length == 1
+              ? http.Response('{"message":"Unavailable"}', 503)
+              : http.Response('{"success":true}', 201);
+        }),
+      );
+      addTearDown(session.close);
+      await session.controller.start();
+      await _openReviewFlow(tester, session);
+      session.signaling.push(SignalType.answered, {'call_id': 'chat-session'});
+      session.signaling.push(SignalType.ended, {'call_id': 'chat-session'});
+      await tester.pumpAndSettle();
+      expect(find.byType(ExpertRatingDialog), findsNothing);
+
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConsultationScreen), findsNothing);
+      expect(find.text('Expert profile'), findsOneWidget);
+      expect(find.text('Rate your expert'), findsOneWidget);
+      expect(find.text('Aarav Sharma'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Submit'))
+            .onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.byIcon(Icons.star_border).at(3));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Helpful guidance.');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not submit your review. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Good'), findsOneWidget);
+      expect(find.text('Helpful guidance.'), findsOneWidget);
+
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ExpertRatingDialog), findsNothing);
+      expect(find.text('Expert profile'), findsOneWidget);
+      expect(requests, hasLength(2));
+      final request = requests.last;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/user/experts/addRatingAndReview');
+      expect(request.headers['authorization'], 'Bearer test-token');
+      expect(jsonDecode(request.body), {
+        'astrologer_id': 'expert-1',
+        'rating': 4,
+        'review': 'Helpful guidance.',
+      });
+    },
+  );
+
+  testWidgets(
+    'an accepted call can be rated even when it ends while joining audio',
+    (tester) async {
+      final session = _Session(ConsultationType.voice);
+      addTearDown(session.close);
+      await session.controller.start();
+      await _openReviewFlow(tester, session);
+      session.signaling.push(SignalType.answered, {
+        'call_id': 'voice-session',
+        'agora_app_id': 'app',
+        'agora_channel': 'room',
+      });
+      session.signaling.push(SignalType.ended, {'call_id': 'voice-session'});
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rate your expert'), findsOneWidget);
+
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ExpertRatingDialog), findsNothing);
+      expect(find.text('Expert profile'), findsOneWidget);
+    },
+  );
+
+  for (final type in ConsultationType.values) {
+    testWidgets(
+      'Done skips rating when the ${type.name} request was never accepted',
+      (tester) async {
+        final session = _Session(type);
+        addTearDown(session.close);
+        await session.controller.start();
+        await _openReviewFlow(tester, session);
+        session.signaling.push(SignalType.initiated, {
+          'call_id': 'request-only',
+        });
+        session.signaling.push(SignalType.ended, {'call_id': 'request-only'});
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ExpertRatingDialog), findsNothing);
+        expect(find.text('Expert profile'), findsOneWidget);
+      },
+    );
+  }
 
   testWidgets(
     'chat preserves a draft through reconnect and sends it afterwards',
@@ -219,8 +337,57 @@ Future<void> _pumpSession(WidgetTester tester, _Session session) async {
   await tester.pump(const Duration(milliseconds: 100));
 }
 
+Future<void> _openReviewFlow(WidgetTester tester, _Session session) async {
+  await tester.binding.setSurfaceSize(const Size(390, 844));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('Expert profile')),
+          body: TextButton(
+            onPressed: () async {
+              final shouldRate = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => BlocProvider.value(
+                    value: session.controller,
+                    child: ConsultationScreen(directory: session.directory),
+                  ),
+                ),
+              );
+              if (shouldRate == true && context.mounted) {
+                await ExpertRatingDialog.show(
+                  context,
+                  expert: session.controller.expert,
+                  repository: ExpertAccountRepository(
+                    session.directory.http,
+                    session.directory.config,
+                  ),
+                );
+              }
+            },
+            child: const Text('Open consultation'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open consultation'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  expect(session.controller.state.phase, ConsultationPhase.waiting);
+}
+
 class _Session {
-  _Session(ConsultationType type) {
+  _Session(ConsultationType type, {http.Client? client})
+    : _http = HttpService(
+        storage: LocalStorage(),
+        client:
+            client ??
+            MockClient(
+              (_) async => throw StateError('Unexpected HTTP request'),
+            ),
+      ) {
     controller = ConsultationCubit(
       type: type,
       expert: const PujaExpert(id: 'expert-1', name: 'Aarav Sharma'),
@@ -233,12 +400,7 @@ class _Session {
   final signaling = _Signaling();
   final audio = _Audio();
   late final ConsultationCubit controller;
-  final _http = HttpService(
-    storage: LocalStorage(),
-    client: MockClient(
-      (_) async => throw StateError('Unexpected HTTP request'),
-    ),
-  );
+  final HttpService _http;
   late final directory = ExpertDirectory(_http, const ConsultationConfig());
 
   Future<void> close() async {

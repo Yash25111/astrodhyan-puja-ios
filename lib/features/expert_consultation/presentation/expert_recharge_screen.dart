@@ -4,6 +4,7 @@ import '../../../core/storage/local_storage.dart';
 import '../../../services/payment_service.dart';
 import '../../../widgets/app_appbar.dart';
 import '../../../widgets/app_card.dart';
+import '../../../widgets/app_dialog.dart';
 import '../data/expert_account_repository.dart';
 import '../domain/expert_account.dart';
 import 'expert_account_widgets.dart';
@@ -61,10 +62,11 @@ class _ExpertRechargeScreenState extends State<ExpertRechargeScreen> {
       );
       if (!mounted) return;
       // Show the authoritative fees and bonus before opening native checkout.
-      final approved = await showDialog<bool>(
+      final approved = await AppDialog.show<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Review recharge'),
+        builder: (dialogContext) => AppDialog(
+          title: 'Review recharge',
+          icon: Icons.receipt_long_outlined,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,13 +83,13 @@ class _ExpertRechargeScreenState extends State<ExpertRechargeScreen> {
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+            AppDialogAction(
+              label: 'Cancel',
+              onPressed: () => Navigator.pop(dialogContext, false),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Pay now'),
+            AppDialogAction.primary(
+              label: 'Pay now',
+              onPressed: () => Navigator.pop(dialogContext, true),
             ),
           ],
         ),

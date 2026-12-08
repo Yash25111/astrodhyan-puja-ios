@@ -16,6 +16,7 @@ import '../domain/consultation.dart';
 import 'consultation_details_screen.dart';
 import 'consultation_screen.dart';
 import 'expert_account_widgets.dart';
+import 'expert_rating_dialog.dart';
 import 'expert_recharge_screen.dart';
 import 'expert_widgets.dart';
 
@@ -100,22 +101,23 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
     final requiredPaise = minimumPaise.round();
     if ((balance * 100).round() >= requiredPaise) return true;
 
-    final recharge = await showDialog<bool>(
+    final recharge = await AppDialog.show<bool>(
       context: context,
       builder: (dialogContext) => AppDialog(
         title: 'Insufficient balance',
+        icon: Icons.account_balance_wallet_outlined,
         content: Text(
           'You need ${expertMoney(requiredPaise / 100)} for $_minimumMinutes minutes '
           'of $mode. Your wallet balance is ${expertMoney(balance)}.',
         ),
         actions: [
-          TextButton(
+          AppDialogAction(
+            label: 'Cancel',
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
+          AppDialogAction.primary(
+            label: 'Recharge',
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Recharge'),
           ),
         ],
       ),
@@ -197,7 +199,7 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
       final sessionExpert = connection.resolveExpert(expert);
       if (!_isAvailable(sessionExpert, type)) return;
       connection.setUser(userId);
-      await Navigator.of(context).push<void>(
+      final shouldRate = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           builder: (_) => BlocProvider(
             create: (_) => ConsultationCubit(
@@ -218,6 +220,17 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
           ),
         ),
       );
+      if (shouldRate == true && mounted) {
+        final submitted = await ExpertRatingDialog.show(
+          context,
+          expert: sessionExpert,
+          repository: _account,
+        );
+        if (submitted == true && mounted) {
+          AppSnackBar.success(context, 'Review submitted.');
+          _retry();
+        }
+      }
     } finally {
       if (mounted) setState(() => _openingSession = false);
     }

@@ -19,6 +19,17 @@ class ExpertAccountRepository {
     directoryUrl: config.directoryUrl,
   );
 
+  Future<void> submitExpertReview({
+    required String expertId,
+    required int rating,
+    required String review,
+  }) async {
+    await http.post(
+      _endpoint(ApiEndpoints.expertReview),
+      body: {'astrologer_id': expertId, 'rating': rating, 'review': review},
+    );
+  }
+
   Future<ExpertAccountPage<ExpertWalletEntry>> loadWallet({
     int page = 1,
   }) async {

@@ -77,6 +77,7 @@ class ApiEndpoints {
   static const chatMessages = '/user/experts/chatList';
   static const rechargeOffers = '/user/recharge_offers';
   static const walletRecharge = '/user/transactions/recharge';
+  static const expertReview = '/user/experts/addRatingAndReview';
 
   // Public location service and app links.
   static const locationSearchUrl = 'https://nominatim.openstreetmap.org/search';

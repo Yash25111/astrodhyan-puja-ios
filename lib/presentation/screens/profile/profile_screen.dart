@@ -6,6 +6,7 @@ import '../../../app_colors.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../../../services/url_launcher_service.dart';
 import '../../../widgets/app_card.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/profile/profile_bloc.dart';
 import '../../router/app_router.dart';
@@ -26,30 +27,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _confirmDeleteAccount(BuildContext context) async {
     final authBloc = context.read<AuthBloc>();
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AppDialog.show<bool>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Delete account?'),
-          content: const Text(
-            'This will permanently delete your Astrodhyaan account and clear your saved profile from this device. You can create a new account later with your phone number.',
+      builder: (dialogContext) => AppDialog(
+        title: 'Delete account?',
+        icon: Icons.delete_outline,
+        content: const Text(
+          'This will permanently delete your Astrodhyaan account and clear your saved profile from this device. You can create a new account later with your phone number.',
+        ),
+        actions: [
+          AppDialogAction(
+            label: 'Cancel',
+            onPressed: () => Navigator.pop(dialogContext, false),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: AppColors.white,
-              ),
-              child: const Text('Delete account'),
-            ),
-          ],
-        );
-      },
+          AppDialogAction.destructive(
+            label: 'Delete account',
+            onPressed: () => Navigator.pop(dialogContext, true),
+          ),
+        ],
+      ),
     );
     if (!mounted || confirmed != true) return;
     authBloc.add(const DeleteAccountRequested());
@@ -57,31 +53,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _confirmLogout(BuildContext context) async {
     final authBloc = context.read<AuthBloc>();
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AppDialog.show<bool>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Logout?'),
-          content: const Text(
-            'Are you sure you want to logout from your Astrodhyaan account?',
+      builder: (dialogContext) => AppDialog(
+        title: 'Logout?',
+        icon: Icons.logout,
+        content: const Text(
+          'Are you sure you want to logout from your Astrodhyaan account?',
+        ),
+        actions: [
+          AppDialogAction(
+            label: 'Cancel',
+            onPressed: () => Navigator.pop(dialogContext, false),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              icon: const Icon(Icons.logout),
-              label: const Text('Logout'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: AppColors.white,
-              ),
-            ),
-          ],
-        );
-      },
+          AppDialogAction.destructive(
+            label: 'Logout',
+            onPressed: () => Navigator.pop(dialogContext, true),
+          ),
+        ],
+      ),
     );
     if (!mounted || confirmed != true) return;
     authBloc.add(const LogoutRequested());
