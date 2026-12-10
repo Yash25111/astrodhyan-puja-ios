@@ -17,6 +17,7 @@ import '../../../widgets/app_text_button.dart';
 import '../../../widgets/app_text_field.dart';
 import '../data/shop_repository.dart';
 import 'shop_address_screen.dart';
+import 'shop_cart_action.dart';
 import 'shop_delivery_widgets.dart';
 import 'shop_widgets.dart';
 
@@ -114,6 +115,11 @@ class _ShopCheckoutScreenState extends State<ShopCheckoutScreen> {
     } finally {
       if (mounted) setState(() => _loadingAddress = false);
     }
+  }
+
+  Future<void> _addAddress() async {
+    final saved = await ShopAddressScreen.openAddressForm(context);
+    if (mounted && saved == true) await _loadAddress();
   }
 
   Future<void> _chooseAddress() async {
@@ -244,7 +250,10 @@ class _ShopCheckoutScreenState extends State<ShopCheckoutScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: const AppAppBar(titleText: 'Order Summary'),
+        appBar: AppAppBar(
+          titleText: 'Order Summary',
+          actions: [ShopCartAction(enabled: !_busy)],
+        ),
         body: ListView(
           padding: shopPadding,
           children: [
@@ -281,13 +290,19 @@ class _ShopCheckoutScreenState extends State<ShopCheckoutScreen> {
                   value: shopMoney(amountDue),
                   valueColor: AppColors.primaryDark,
                 ),
-              AppButton(
-                text: order == null
-                    ? 'Create Order & Pay'
-                    : 'Pay ${shopMoney(order.total)}',
-                loading: _processing,
-                onPressed: _canPay ? _pay : null,
-              ),
+              if (_address == null)
+                AppButton(
+                  text: 'Add address',
+                  onPressed: _loadingAddress || _busy ? null : _addAddress,
+                )
+              else
+                AppButton(
+                  text: order == null
+                      ? 'Create Order & Pay'
+                      : 'Pay ${shopMoney(order.total)}',
+                  loading: _processing,
+                  onPressed: _canPay ? _pay : null,
+                ),
             ],
           ),
         ),
@@ -526,6 +541,7 @@ class _ShopCheckoutScreenState extends State<ShopCheckoutScreen> {
     appBar: const AppAppBar(
       titleText: 'Payment submitted',
       automaticallyImplyLeading: false,
+      actions: [ShopCartAction()],
     ),
     body: Center(
       child: SingleChildScrollView(

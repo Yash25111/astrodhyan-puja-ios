@@ -10,7 +10,7 @@ import '../../../widgets/app_button.dart';
 import '../../../widgets/app_card.dart';
 import '../../../widgets/app_search_field.dart';
 import '../data/shop_repository.dart';
-import 'shop_cart_screen.dart';
+import 'shop_cart_action.dart';
 import 'shop_orders_screen.dart';
 import 'shop_product_screen.dart';
 import 'shop_widgets.dart';
@@ -26,8 +26,6 @@ class _ShopScreenState extends State<ShopScreen> {
   final _search = TextEditingController();
   late final _repository = context.read<ShopRepository>();
   late Future<ShopCatalog> _catalog;
-  int? _cartCount;
-  int _countRequest = 0;
   Timer? _debounce;
   String _query = '';
   List<ShopCategory> _matchingCategories = const [];
@@ -39,7 +37,6 @@ class _ShopScreenState extends State<ShopScreen> {
   void initState() {
     super.initState();
     _catalog = _repository.catalog();
-    _refreshCartCount();
   }
 
   @override
@@ -47,21 +44,6 @@ class _ShopScreenState extends State<ShopScreen> {
     _search.dispose();
     _debounce?.cancel();
     super.dispose();
-  }
-
-  Future<void> _refreshCartCount() async {
-    if (!mounted) return;
-    final request = ++_countRequest;
-    try {
-      final count = await _repository.cartCount();
-      if (mounted && request == _countRequest) {
-        setState(() => _cartCount = count);
-      }
-    } catch (_) {
-      if (mounted && request == _countRequest) {
-        setState(() => _cartCount = null);
-      }
-    }
   }
 
   void _searchChanged(String value) {
@@ -108,15 +90,13 @@ class _ShopScreenState extends State<ShopScreen> {
     await Navigator.of(
       context,
     ).push<void>(MaterialPageRoute(builder: (_) => screen));
-    if (mounted) await _refreshCartCount();
   }
 
   void _openProduct(ShopProduct product) =>
       _open(ShopProductScreen(productId: product.id));
 
-  void _openCategory(ShopCategory category) => _open(
-    ShopCategoryScreen(category: category, onAddedToCart: _refreshCartCount),
-  );
+  void _openCategory(ShopCategory category) =>
+      _open(ShopCategoryScreen(category: category));
 
   Future<void> _refresh() async {
     final request = _repository.catalog();
@@ -128,7 +108,6 @@ class _ShopScreenState extends State<ShopScreen> {
     } catch (_) {
       // ShopLoad renders the retry state for this request.
     }
-    await _refreshCartCount();
   }
 
   @override
@@ -142,15 +121,7 @@ class _ShopScreenState extends State<ShopScreen> {
           onPressed: () => _open(const ShopOrdersScreen()),
           icon: const Icon(Icons.receipt_long_outlined),
         ),
-        IconButton(
-          tooltip: 'Cart',
-          onPressed: () => _open(const ShopCartScreen()),
-          icon: Badge.count(
-            count: _cartCount ?? 0,
-            isLabelVisible: (_cartCount ?? 0) > 0,
-            child: const Icon(Icons.shopping_bag_outlined),
-          ),
-        ),
+        ShopCartAction(key: ObjectKey(_catalog)),
       ],
     ),
     body: Column(
@@ -210,7 +181,6 @@ class _ShopScreenState extends State<ShopScreen> {
         title: collection.title,
         products: collection.products,
         onSelected: _openProduct,
-        onAddedToCart: _refreshCartCount,
         onSeeAll: collection.category == null
             ? null
             : () => _openCategory(collection.category!),
@@ -229,7 +199,6 @@ class _ShopScreenState extends State<ShopScreen> {
           title: 'Matching products',
           products: products,
           onSelected: _openProduct,
-          onAddedToCart: _refreshCartCount,
         ),
       if (_searching)
         const Center(child: CircularProgressIndicator())
@@ -372,14 +341,12 @@ class _ProductStrip extends StatelessWidget {
     required this.title,
     required this.products,
     required this.onSelected,
-    required this.onAddedToCart,
     this.onSeeAll,
   });
 
   final String title;
   final List<ShopProduct> products;
   final ValueChanged<ShopProduct> onSelected;
-  final VoidCallback onAddedToCart;
   final VoidCallback? onSeeAll;
 
   @override
@@ -420,7 +387,6 @@ class _ProductStrip extends StatelessWidget {
             child: ShopProductCard(
               key: ValueKey(products[index].id),
               product: products[index],
-              onAddedToCart: onAddedToCart,
               onPressed: () => onSelected(products[index]),
             ),
           ),
@@ -432,14 +398,9 @@ class _ProductStrip extends StatelessWidget {
 }
 
 class ShopCategoryScreen extends StatefulWidget {
-  const ShopCategoryScreen({
-    super.key,
-    required this.category,
-    this.onAddedToCart,
-  });
+  const ShopCategoryScreen({super.key, required this.category});
 
   final ShopCategory category;
-  final VoidCallback? onAddedToCart;
 
   @override
   State<ShopCategoryScreen> createState() => _ShopCategoryScreenState();
@@ -523,7 +484,10 @@ class _ShopCategoryScreenState extends State<ShopCategoryScreen> {
   Widget build(BuildContext context) {
     final products = _products.values.toList();
     return Scaffold(
-      appBar: AppAppBar(titleText: widget.category.name),
+      appBar: AppAppBar(
+        titleText: widget.category.name,
+        actions: const [ShopCartAction()],
+      ),
       body: Column(
         children: [
           Padding(
@@ -561,7 +525,6 @@ class _ShopCategoryScreenState extends State<ShopCategoryScreen> {
                         return ShopProductCard(
                           key: ValueKey(product.id),
                           product: product,
-                          onAddedToCart: widget.onAddedToCart,
                           onPressed: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
                               builder: (_) =>

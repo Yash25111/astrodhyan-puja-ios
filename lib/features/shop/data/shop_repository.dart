@@ -76,6 +76,11 @@ class ShopRepository {
     shopObject(_response(await _http.get(ApiEndpoints.shopCart))['cart']),
   );
 
+  Future<ShopCart> cartAfterUpdates() async {
+    await Future.wait(_cartWrites.values);
+    return cart();
+  }
+
   Future<void> add(ShopProduct product, int quantity) => _writeCartItem(
     product.id,
     () async {

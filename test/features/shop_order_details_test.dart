@@ -24,8 +24,10 @@ void main() {
     (tester) async {
       final urls = <String>[];
       final client = MockClient((request) async {
-        urls.add(request.url.path);
-        final response = switch (request.url.path) {
+        final path = request.url.path;
+        if (path != '/api/user/cart/count') urls.add(path);
+        final response = switch (path) {
+          '/api/user/cart/count' => {'totalItems': 1},
           '/api/user/payment/product_transactions' => _orders(
             'OUT_FOR_DELIVERY',
           ),
@@ -99,6 +101,7 @@ void main() {
       var detailRequests = 0;
       final client = MockClient((request) async {
         final response = switch (request.url.path) {
+          '/api/user/cart/count' => {'totalItems': 1},
           '/api/user/payment/product_transactions' => _orders('DELIVERED'),
           _detailRoute => () {
             detailRequests++;
@@ -203,9 +206,11 @@ Future<void> _openOrder(WidgetTester tester, MockClient client) async {
     ),
   );
   await tester.pumpAndSettle();
+  expect(find.byTooltip('Cart'), findsOneWidget);
   await tester.tap(find.text('Tiger Eye Bracelet'));
   await tester.pumpAndSettle();
   expect(find.text('Order details'), findsOneWidget);
+  expect(find.byTooltip('Cart'), findsOneWidget);
 }
 
 Future<void> _reveal(WidgetTester tester, Finder finder) async {

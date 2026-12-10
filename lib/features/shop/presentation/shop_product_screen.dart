@@ -13,6 +13,7 @@ import '../../../widgets/app_rating.dart';
 import '../../../widgets/app_snackbar.dart';
 import '../../../widgets/app_text_button.dart';
 import '../data/shop_repository.dart';
+import 'shop_cart_action.dart';
 import 'shop_cart_screen.dart';
 import 'shop_checkout_screen.dart';
 import 'shop_delivery_widgets.dart';
@@ -34,17 +35,13 @@ class _ShopProductScreenState extends State<ShopProductScreen> {
   );
   int _activeImage = 0;
   bool _adding = false;
-  bool _added = false;
 
   Future<void> _add(ShopProduct product) async {
     if (_adding) return;
-    setState(() {
-      _adding = true;
-      _added = false;
-    });
+    setState(() => _adding = true);
     try {
       await _repository.add(product, 1);
-      if (mounted) setState(() => _added = true);
+      if (mounted) await ShopCartScreen.open(context);
     } catch (error) {
       if (mounted) AppSnackBar.error(context, error.toString());
     } finally {
@@ -63,17 +60,7 @@ class _ShopProductScreenState extends State<ShopProductScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppAppBar(
       titleText: 'Product details',
-      actions: [
-        IconButton(
-          tooltip: 'View cart',
-          onPressed: _adding
-              ? null
-              : () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(builder: (_) => const ShopCartScreen()),
-                ),
-          icon: const Icon(Icons.shopping_bag_outlined),
-        ),
-      ],
+      actions: [ShopCartAction(enabled: !_adding)],
     ),
     body: ShopLoad(
       future: _details,
@@ -237,14 +224,6 @@ class _ShopProductScreenState extends State<ShopProductScreen> {
                   mainAxisSize: MainAxisSize.min,
                   spacing: AppConstants.gap,
                   children: [
-                    if (_added)
-                      Semantics(
-                        liveRegion: true,
-                        child: const Text(
-                          'Added to your cart',
-                          style: TextStyle(color: AppColors.success),
-                        ),
-                      ),
                     Row(
                       children: [
                         Expanded(

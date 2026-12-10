@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -15,6 +14,7 @@ import '../../../widgets/app_rupee_amount.dart';
 import '../../../widgets/app_snackbar.dart';
 import '../../../widgets/app_strike_text.dart';
 import '../data/shop_repository.dart';
+import 'shop_cart_screen.dart';
 
 const shopPadding = EdgeInsets.all(AppConstants.paddingMedium);
 const shopCardBorder = Border.fromBorderSide(
@@ -165,12 +165,10 @@ class ShopProductCard extends StatefulWidget {
     super.key,
     required this.product,
     required this.onPressed,
-    this.onAddedToCart,
   });
 
   final ShopProduct product;
   final VoidCallback onPressed;
-  final VoidCallback? onAddedToCart;
 
   static double cartActionExtent(BuildContext context) {
     final labelStyle = Theme.of(context).textTheme.labelLarge;
@@ -190,34 +188,15 @@ class ShopProductCard extends StatefulWidget {
 }
 
 class _ShopProductCardState extends State<ShopProductCard> {
-  Timer? _confirmation;
   bool _adding = false;
-  bool _added = false;
-
-  @override
-  void dispose() {
-    _confirmation?.cancel();
-    super.dispose();
-  }
 
   Future<void> _addToCart() async {
     if (_adding || !widget.product.available) return;
     final repository = context.read<ShopRepository>();
-    final onAddedToCart = widget.onAddedToCart;
-    _confirmation?.cancel();
-    setState(() {
-      _adding = true;
-      _added = false;
-    });
+    setState(() => _adding = true);
     try {
       await repository.add(widget.product, 1);
-      onAddedToCart?.call();
-      if (!mounted) return;
-      setState(() => _added = true);
-      _confirmation = Timer(
-        const Duration(seconds: 2),
-        () => setState(() => _added = false),
-      );
+      if (mounted) await ShopCartScreen.open(context);
     } catch (error) {
       if (mounted) AppSnackBar.error(context, error.toString());
     } finally {
@@ -284,15 +263,12 @@ class _ShopProductCardState extends State<ShopProductCard> {
                 AppConstants.padding,
                 AppConstants.padding,
               ),
-              child: Semantics(
-                liveRegion: _added,
-                child: AppButton(
-                  text: _added ? 'Added to cart' : 'Add to cart',
-                  loading: _adding,
-                  onPressed: widget.product.available ? _addToCart : null,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppConstants.paddingSmall,
-                  ),
+              child: AppButton(
+                text: 'Add to cart',
+                loading: _adding,
+                onPressed: widget.product.available ? _addToCart : null,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppConstants.paddingSmall,
                 ),
               ),
             ),

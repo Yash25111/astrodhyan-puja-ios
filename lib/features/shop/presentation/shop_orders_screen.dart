@@ -6,6 +6,7 @@ import '../../../utils/formatters.dart';
 import '../../../widgets/app_appbar.dart';
 import '../../../widgets/app_button.dart';
 import '../data/shop_repository.dart';
+import 'shop_cart_action.dart';
 import 'shop_order_details_screen.dart';
 import 'shop_order_item_card.dart';
 import 'shop_widgets.dart';
@@ -55,7 +56,10 @@ class _ShopOrdersScreenState extends State<ShopOrdersScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const AppAppBar(titleText: 'Shop orders'),
+    appBar: const AppAppBar(
+      titleText: 'Shop orders',
+      actions: [ShopCartAction()],
+    ),
     body: RefreshIndicator(
       onRefresh: () async {
         if (!_loading) await _load(refresh: true);

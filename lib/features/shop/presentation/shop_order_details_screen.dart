@@ -16,6 +16,7 @@ import '../../../widgets/app_snackbar.dart';
 import '../../../widgets/app_text_field.dart';
 import '../../../widgets/status_pill.dart';
 import '../data/shop_repository.dart';
+import 'shop_cart_action.dart';
 import 'shop_order_item_card.dart';
 import 'shop_product_screen.dart';
 import 'shop_widgets.dart';
@@ -95,7 +96,10 @@ class _ShopOrderDetailsScreenState extends State<ShopOrderDetailsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const AppAppBar(titleText: 'Order details'),
+    appBar: const AppAppBar(
+      titleText: 'Order details',
+      actions: [ShopCartAction()],
+    ),
     body: ShopLoad(
       future: _details,
       onRetry: _reload,

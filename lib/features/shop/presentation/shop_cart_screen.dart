@@ -15,18 +15,26 @@ import 'shop_widgets.dart';
 class ShopCartScreen extends StatefulWidget {
   const ShopCartScreen({super.key});
 
+  static Future<void> open(BuildContext context) async {
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    FocusScope.of(context).unfocus();
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const ShopCartScreen()));
+  }
+
   @override
   State<ShopCartScreen> createState() => _ShopCartScreenState();
 }
 
 class _ShopCartScreenState extends State<ShopCartScreen> {
   late final _repository = context.read<ShopRepository>();
-  late Future<ShopCart> _cart = _repository.cart();
+  late Future<ShopCart> _cart = _repository.cartAfterUpdates();
   bool _busy = false;
   ({String productId, int stock})? _stockLimit;
 
   Future<void> _reload() async {
-    final future = _repository.cart();
+    final future = _repository.cartAfterUpdates();
     setState(() {
       _cart = future;
       _stockLimit = null;

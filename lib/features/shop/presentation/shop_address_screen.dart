@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../app_colors.dart';
 import '../../../constants.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../utils/validators.dart';
 import '../../../widgets/app_appbar.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/app_card.dart';
@@ -12,10 +14,18 @@ import '../../../widgets/app_search_field.dart';
 import '../../../widgets/app_snackbar.dart';
 import '../../../widgets/app_text_field.dart';
 import '../data/shop_repository.dart';
+import 'shop_cart_action.dart';
 import 'shop_widgets.dart';
 
 class ShopAddressScreen extends StatefulWidget {
   const ShopAddressScreen({super.key});
+
+  static Future<bool?> openAddressForm(
+    BuildContext context, {
+    ShopAddress? address,
+  }) => Navigator.of(context).push<bool>(
+    MaterialPageRoute(builder: (_) => _ShopAddressForm(address: address)),
+  );
 
   @override
   State<ShopAddressScreen> createState() => _ShopAddressScreenState();
@@ -34,8 +44,9 @@ class _ShopAddressScreenState extends State<ShopAddressScreen> {
   }
 
   Future<void> _edit([ShopAddress? address]) async {
-    final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => _ShopAddressForm(address: address)),
+    final changed = await ShopAddressScreen.openAddressForm(
+      context,
+      address: address,
     );
     if (mounted && changed == true) _reload();
   }
@@ -73,7 +84,10 @@ class _ShopAddressScreenState extends State<ShopAddressScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: const AppAppBar(titleText: 'Delivery addresses'),
+    appBar: AppAppBar(
+      titleText: 'Delivery addresses',
+      actions: [ShopCartAction(enabled: !_deleting)],
+    ),
     body: ShopLoad(
       future: _addresses,
       onRetry: _reload,
@@ -104,12 +118,6 @@ class _ShopAddressScreenState extends State<ShopAddressScreen> {
                   Wrap(
                     spacing: AppConstants.gap,
                     children: [
-                      FilledButton.tonal(
-                        onPressed: _deleting
-                            ? null
-                            : () => Navigator.pop(context, address),
-                        child: const Text('Deliver here'),
-                      ),
                       TextButton(
                         onPressed: _deleting ? null : () => _edit(address),
                         child: const Text('Edit'),
@@ -120,6 +128,14 @@ class _ShopAddressScreenState extends State<ShopAddressScreen> {
                         icon: const Icon(Icons.delete_outline),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: AppConstants.gapSmall),
+                  AppButton(
+                    text: 'Deliver here',
+                    width: double.infinity,
+                    onPressed: _deleting
+                        ? null
+                        : () => Navigator.pop(context, address),
                   ),
                 ],
               ),
@@ -335,6 +351,7 @@ class _ShopAddressFormState extends State<_ShopAddressForm> {
     child: Scaffold(
       appBar: AppAppBar(
         titleText: widget.address == null ? 'Add address' : 'Edit address',
+        actions: [ShopCartAction(enabled: !_saving)],
       ),
       body: Form(
         key: _form,
@@ -342,19 +359,11 @@ class _ShopAddressFormState extends State<_ShopAddressForm> {
           padding: shopPadding,
           children: [
             _field('Full name', _name, validator: _required),
-            _field(
-              'Mobile number',
-              _phone,
-              keyboard: TextInputType.phone,
-              validator: (value) => _number(value, 10),
-            ),
-            _field(
+            _mobileField('Mobile number', _phone),
+            _mobileField(
               'Alternate mobile number (optional)',
               _alternate,
-              keyboard: TextInputType.phone,
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? null
-                  : _number(value, 10),
+              optional: true,
             ),
             _field('House number and street', _line, validator: _required),
             _field('Landmark (optional)', _landmark),
@@ -426,10 +435,33 @@ class _ShopAddressFormState extends State<_ShopAddressForm> {
     ),
   );
 
+  Widget _mobileField(
+    String label,
+    TextEditingController controller, {
+    bool optional = false,
+  }) => _field(
+    label,
+    controller,
+    keyboard: TextInputType.phone,
+    inputFormatters: [
+      FilteringTextInputFormatter.digitsOnly,
+      LengthLimitingTextInputFormatter(
+        10,
+        maxLengthEnforcement: MaxLengthEnforcement.enforced,
+      ),
+    ],
+    autovalidateMode: AutovalidateMode.onUserInteraction,
+    validator: (value) => optional && (value?.trim().isEmpty ?? true)
+        ? null
+        : Validators.phone(value),
+  );
+
   Widget _field(
     String label,
     TextEditingController controller, {
     TextInputType? keyboard,
+    List<TextInputFormatter>? inputFormatters,
+    AutovalidateMode? autovalidateMode,
     FormFieldValidator<String>? validator,
     ValueChanged<String>? onChanged,
     VoidCallback? onTap,
@@ -441,6 +473,8 @@ class _ShopAddressFormState extends State<_ShopAddressForm> {
       controller: controller,
       enabled: enabled && !_saving,
       keyboardType: keyboard,
+      inputFormatters: inputFormatters,
+      autovalidateMode: autovalidateMode,
       validator: validator,
       onChanged: onChanged,
       onTap: onTap,

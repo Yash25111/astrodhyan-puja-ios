@@ -10,13 +10,13 @@ import 'package:puja_experts/core/network/api_exception.dart';
 import 'package:puja_experts/core/network/http_service.dart';
 import 'package:puja_experts/core/storage/local_storage.dart';
 import 'package:puja_experts/features/shop/data/shop_repository.dart';
-import 'package:puja_experts/features/shop/presentation/shop_address_screen.dart';
 import 'package:puja_experts/features/shop/presentation/shop_cart_screen.dart';
 import 'package:puja_experts/features/shop/presentation/shop_checkout_screen.dart';
 import 'package:puja_experts/features/shop/presentation/shop_screen.dart';
 import 'package:puja_experts/features/shop/presentation/shop_widgets.dart';
 import 'package:puja_experts/services/payment_gateway.dart';
 import 'package:puja_experts/services/payment_service.dart';
+import 'package:puja_experts/widgets/app_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -194,7 +194,9 @@ void main() {
       await tester.tap(addButton);
       await tester.pumpAndSettle();
       expect(addedQuantities, [1]);
-      expect(find.text('Added to cart'), findsOneWidget);
+      expect(find.byType(ShopCartScreen), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       final badge = find.descendant(
         of: find.byTooltip('Cart'),
         matching: find.byType(Badge),
@@ -208,11 +210,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Puja supplies'));
       await tester.pumpAndSettle();
+      expect(find.byTooltip('Cart'), findsOneWidget);
       await tester.ensureVisible(addButton);
       await tester.pumpAndSettle();
       await tester.tap(addButton);
       await tester.pumpAndSettle();
       expect(addedQuantities, [1, 1]);
+      expect(find.byType(ShopCartScreen), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -401,6 +405,7 @@ void main() {
       await tester.tap(find.text('Add to cart'));
       await tester.pumpAndSettle();
       expect(cartQuantity, 1);
+      expect(find.byType(ShopCartScreen), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
@@ -674,6 +679,7 @@ void main() {
           ordersCreated++;
         }
         final payload = switch (request.url.path) {
+          '/api/user/cart/count' => {'totalItems': 0},
           '/api/user/address/' => addressResponse,
           '/api/user/delivery/estimateCharges' => _quote(
             request,
@@ -739,7 +745,7 @@ void main() {
   );
 
   testWidgets(
-    'address form autofills from PIN and uses the state and city lists when a PIN lookup fails',
+    'checkout adds and selects a validated address when none is saved',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -751,8 +757,12 @@ void main() {
 
       Map<String, dynamic>? savedAddress;
       final client = MockClient((request) async {
-        expect(request.headers['authorization'], 'Bearer test-token');
+        if (!request.url.path.contains('/delivery/')) {
+          expect(request.headers['authorization'], 'Bearer test-token');
+        }
         final response = switch ((request.method, request.url.path)) {
+          ('GET', '/api/user/cart/count') => {'totalItems': 0},
+          ('GET', '/api/user/delivery/estimateCharges') => deliveryResponse,
           ('GET', '/api/user/address/') => {
             'addresses': [
               if (savedAddress != null) {'_id': 'address-2', ...savedAddress!},
@@ -800,12 +810,16 @@ void main() {
         RepositoryProvider(
           create: (_) =>
               ShopRepository(httpService, postalClient: postalClient),
-          child: const MaterialApp(home: ShopAddressScreen()),
+          child: MaterialApp(
+            home: ShopCheckoutScreen(product: ShopProduct.fromJson(listing)),
+          ),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add an address'));
+      expect(find.text('Create Order & Pay'), findsNothing);
+      await tester.tap(find.text('Add address'));
       await tester.pumpAndSettle();
+      expect(find.text('Save address'), findsOneWidget);
 
       Finder field(String label) => find.widgetWithText(TextFormField, label);
       Future<void> fill(String label, String value) async {
@@ -819,7 +833,27 @@ void main() {
       }
 
       await fill('Full name', 'Test Customer');
-      await fill('Mobile number', '9999999999');
+      await fill('Mobile number', 'abc 9999-9');
+      expect(
+        tester.widget<TextFormField>(field('Mobile number')).controller!.text,
+        '99999',
+      );
+      expect(find.text('Enter a valid 10-digit phone number'), findsOneWidget);
+      await fill('Mobile number', '999999999901');
+      expect(
+        tester.widget<TextFormField>(field('Mobile number')).controller!.text,
+        '9999999999',
+      );
+
+      const alternate = 'Alternate mobile number (optional)';
+      await fill(alternate, '98765-432101');
+      expect(
+        tester.widget<TextFormField>(field(alternate)).controller!.text,
+        '9876543210',
+      );
+      expect(find.text('Enter a valid 10-digit phone number'), findsNothing);
+      await fill(alternate, '');
+      expect(find.text('Enter a valid 10-digit phone number'), findsNothing);
       await fill('House number and street', '1 Test Street');
       await fill('PIN code', '110001');
       expect(
@@ -873,6 +907,15 @@ void main() {
         find.text('1 Test Street, Mumbai, Maharashtra, 400001'),
         findsOneWidget,
       );
+      expect(find.text('Create Order & Pay'), findsOneWidget);
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+      final deliverHere = find.widgetWithText(AppButton, 'Deliver here');
+      expect(deliverHere, findsOneWidget);
+      await tester.tap(deliverHere);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShopCheckoutScreen), findsOneWidget);
+      expect(find.text('Create Order & Pay'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
