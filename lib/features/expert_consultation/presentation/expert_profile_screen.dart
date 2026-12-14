@@ -46,7 +46,6 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
   );
   bool _openingSession = false;
   bool _checkingWallet = false;
-  ConsultationDetails? _details;
 
   void _refreshProfile(PujaExpert expert) {
     final profile = context.read<ConsultationSocket>().refreshExpertProfile(
@@ -184,13 +183,12 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
           builder: (_) => ConsultationDetailsScreen(
             expert: expert,
             type: type,
+            accountId: userId,
             initialName: userName,
-            initialDetails: _details,
           ),
         ),
       );
       if (!mounted || details == null) return;
-      _details = details;
 
       final connection = context.read<ConsultationSocket>();
       final currentExpert = connection.resolveExpert(expert);

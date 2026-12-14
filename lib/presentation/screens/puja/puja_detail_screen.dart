@@ -54,11 +54,13 @@ class _PujaDetailScreenState extends State<PujaDetailScreen> {
           return CustomScrollView(
             slivers: [
               SliverAppBar(
+                // Puja step 1: Reduce the detail banner height by 10%.
                 expandedHeight:
                     (MediaQuery.sizeOf(c).width / detailImageAspectRatio).clamp(
                       190.0,
                       240.0,
-                    ),
+                    ) *
+                    0.75,
                 pinned: true,
                 flexibleSpace: FlexibleSpaceBar(
                   background: CachedNetworkImage(

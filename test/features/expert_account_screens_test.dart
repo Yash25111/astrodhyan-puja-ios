@@ -25,7 +25,7 @@ void main() {
   );
 
   testWidgets(
-    'experts screen opens wallet and saved conversations with older messages',
+    'experts app bar opens wallet and saved conversations with older messages',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -101,18 +101,40 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Professional Puja Experts'));
+      await tester.tap(find.text('Puja Experts'));
       await tester.pumpAndSettle();
-      expect(find.text('₹250'), findsOneWidget);
-      await tester.tap(find.text('₹250'));
+
+      // Check that the title, balance, and account actions are in the app bar.
+      final appBar = find.byType(AppBar);
+      final walletAction = find.descendant(
+        of: appBar,
+        matching: find.byTooltip('User wallet'),
+      );
+      final chatHistoryAction = find.descendant(
+        of: appBar,
+        matching: find.byTooltip('Chat history'),
+      );
+      expect(
+        find.descendant(of: appBar, matching: find.text('Puja Experts')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: walletAction, matching: find.text('₹250')),
+        findsOneWidget,
+      );
+      expect(chatHistoryAction, findsOneWidget);
+      await tester.tap(walletAction);
       await tester.pumpAndSettle();
       expect(find.text('Wallet activity'), findsOneWidget);
       expect(find.text('Add money'), findsOneWidget);
       balance = 275;
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('₹275'), findsOneWidget);
-      await tester.tap(find.text('Chat history'));
+      expect(
+        find.descendant(of: walletAction, matching: find.text('₹275')),
+        findsOneWidget,
+      );
+      await tester.tap(chatHistoryAction);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Expert One').last);
       await tester.pumpAndSettle();

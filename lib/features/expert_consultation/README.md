@@ -3,10 +3,12 @@
 The iOS Home screen uses `ExpertConsultationEntry` to open the directory.
 Selecting an expert opens their profile from `/api/user/experts/{id}`, with
 availability and rates for Chat and Call.
-Either contact button opens a shared details form for name, date and time of
-birth, and birth location selected from a search result. The form pre-fills the signed-in
-name and keeps submitted details while that expert profile remains open.
-Submitting the form starts the selected session. The socket request includes
+Either contact button opens Your details, where the user can select a saved
+birth profile or add and delete profiles. The first form pre-fills the signed-in
+name and asks for date and time of birth and a birth location from search.
+Starting the first consultation saves the completed profile. Add profile can
+save another profile before starting a consultation. Profiles are stored in
+SharedPreferences under the signed-in account ID. The socket request includes
 `user_name`, `name`, `lat`, `lon`, `location`, `dob`, and `tob` in the reference app's
 format. Connected chat also sends the submitted profile as its first message.
 The app opens one Socket.IO connection when restoring a signed-in account
@@ -105,8 +107,8 @@ conversations can be reopened through Chat history in the expert directory.
 
 ## Wallet and saved conversations
 
-The directory shows User wallet with its balance and Chat history as two
-equal-width outlined buttons in one row.
+The Puja Experts app bar has shortcuts to User wallet and Chat history. The
+wallet shortcut shows the available balance when it loads.
 The account repository reuses `ExpertDirectory.http`, so requests use the same
 stored bearer token, token refresh handling, timeouts and full debug response
 logging as the rest of the app. Account endpoints share the expert directory's

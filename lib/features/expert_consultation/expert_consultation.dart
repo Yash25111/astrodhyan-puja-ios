@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../widgets/app_appbar.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/app_search_field.dart';
 import 'data/expert_directory.dart';
 import 'data/expert_account_repository.dart';
 import 'domain/expert_account.dart';
@@ -13,6 +14,9 @@ import 'domain/consultation.dart';
 import 'presentation/consultation_connection.dart';
 import 'presentation/expert_profile_screen.dart';
 import 'presentation/expert_widgets.dart';
+
+// Step 6: Use the same title on the home shortcut and the directory screen.
+const _expertDirectoryTitle = 'Puja Experts';
 
 /// Reusable entry point for the home screen or any other authenticated screen.
 class ExpertConsultationEntry extends StatelessWidget {
@@ -27,7 +31,7 @@ class ExpertConsultationEntry extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: ListTile(
         leading: const Icon(Icons.support_agent),
-        title: const Text('Professional Puja Experts'),
+        title: const Text(_expertDirectoryTitle),
         subtitle: const Text('Chat or call an expert for puja guidance'),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push<void>(
@@ -52,6 +56,11 @@ class _ExpertDirectoryScreenState extends State<_ExpertDirectoryScreen>
   late final ExpertAccountRepository _account;
   late Future<ExpertAccountPage<ExpertWalletEntry>> _wallet;
 
+  // Step 1: Keep the typed text in a controller so the search field can clear it.
+  // Store the normalized query separately for matching expert names.
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +73,8 @@ class _ExpertDirectoryScreenState extends State<_ExpertDirectoryScreen>
 
   @override
   void dispose() {
+    // Step 2: Release the text controller when the user leaves the screen.
+    _searchController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -121,29 +132,50 @@ class _ExpertDirectoryScreenState extends State<_ExpertDirectoryScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppAppBar(titleText: 'Professional Puja Experts'),
+      appBar: AppAppBar(
+        titleText: _expertDirectoryTitle,
+        actions: [
+          // Step 7: Put the wallet in the app bar. The same future supplies its
+          // balance when it loads or refreshes.
+          FutureBuilder<ExpertAccountPage<ExpertWalletEntry>>(
+            future: _wallet,
+            builder: (context, snapshot) => ExpertWalletAction(
+              balance: snapshot.data?.balance,
+              error: snapshot.hasError,
+              onPressed: _openWallet,
+              onRetry: _refreshWallet,
+            ),
+          ),
+          // Step 8: Open the existing chat history screen from the chat icon.
+          IconButton(
+            tooltip: 'Chat history',
+            icon: const Icon(Icons.chat_outlined),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => ExpertChatHistoryScreen(repository: _account),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: FutureBuilder<ExpertAccountPage<ExpertWalletEntry>>(
-                future: _wallet,
-                builder: (context, snapshot) => ExpertAccountActions(
-                  balance: snapshot.data?.balance,
-                  loading: !snapshot.hasData && !snapshot.hasError,
-                  error: snapshot.hasError,
-                  onWallet: _openWallet,
-                  onRetry: _refreshWallet,
-                  onHistory: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          ExpertChatHistoryScreen(repository: _account),
-                    ),
-                  ),
+            // Step 3: Reuse the app's search field. Typing or clearing calls
+            // onChanged, and setState rebuilds the list with the updated query.
+            if (_directory.config.isConfigured)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: AppSearchField(
+                  controller: _searchController,
+                  hintText: 'Search experts by name',
+                  onChanged: (value) {
+                    setState(() {
+                      _searchQuery = value.trim().toLowerCase();
+                    });
+                  },
                 ),
               ),
-            ),
             Expanded(
               child: !_directory.config.isConfigured
                   ? const ConsultationNotice(
@@ -174,16 +206,38 @@ class _ExpertDirectoryScreenState extends State<_ExpertDirectoryScreen>
                             message: 'No Puja Experts available.',
                           );
                         }
+                        // Step 4: Match any part of the name using the list
+                        // already loaded by the FutureBuilder. An empty query
+                        // shows every expert.
+                        final matchingExperts = _searchQuery.isEmpty
+                            ? experts
+                            : experts
+                                  .where(
+                                    (expert) => expert.name
+                                        .toLowerCase()
+                                        .contains(_searchQuery),
+                                  )
+                                  .toList();
                         return RefreshIndicator(
                           onRefresh: _reloadExperts,
                           child: ListView.separated(
+                            key: ValueKey(_searchQuery),
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: const EdgeInsets.all(16),
-                            itemCount: experts.length,
+                            // Step 5: Show the matching cards or one message.
+                            // Keeping the message in the list allows refresh.
+                            itemCount: matchingExperts.isEmpty
+                                ? 1
+                                : matchingExperts.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(height: 12),
                             itemBuilder: (_, index) {
-                              final expert = experts[index];
+                              if (matchingExperts.isEmpty) {
+                                return const ConsultationNotice(
+                                  message: 'No experts match your search.',
+                                );
+                              }
+                              final expert = matchingExperts[index];
                               return ExpertAvailabilityBuilder(
                                 expert: expert,
                                 builder: (context, current) => AppCard(

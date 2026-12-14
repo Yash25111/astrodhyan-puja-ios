@@ -32,82 +32,61 @@ String expertAccountError(Object? error, String fallback) =>
     ? 'Please sign in again to view your expert account.'
     : fallback;
 
-/// Equal-width account buttons share one row above the expert list.
-class ExpertAccountActions extends StatelessWidget {
-  const ExpertAccountActions({
+/// Step 9: Keep the wallet icon and balance compact for the app bar.
+class ExpertWalletAction extends StatelessWidget {
+  const ExpertWalletAction({
     super.key,
     required this.balance,
-    required this.onWallet,
-    required this.onHistory,
+    required this.error,
+    required this.onPressed,
     required this.onRetry,
-    this.loading = false,
-    this.error = false,
   });
 
   final num? balance;
-  final bool loading;
   final bool error;
-  final VoidCallback onWallet;
-  final VoidCallback onHistory;
+  final VoidCallback onPressed;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final style = OutlinedButton.styleFrom(
-      foregroundColor: colors.primary,
-      backgroundColor: colors.surface,
-      side: BorderSide(color: colors.primary.withValues(alpha: 0.45)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      minimumSize: const Size(0, 64),
-    );
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: OutlinedButton(
-              onPressed: onWallet,
-              style: style,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('User wallet', textAlign: TextAlign.center),
-                  const SizedBox(height: 2),
-                  Text(
-                    error
-                        ? 'Balance unavailable'
-                        : loading || balance == null
-                        ? 'Loading…'
-                        : expertMoney(balance!),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+    final amount = balance;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Tooltip(
+          message: error ? 'User wallet · Balance unavailable' : 'User wallet',
+          child: TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              minimumSize: const Size.square(kMinInteractiveDimension),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.account_balance_wallet_outlined, size: 20),
+                if (amount != null && !error) ...[
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 76),
+                    child: Text(
+                      expertMoney(amount),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
           ),
-          if (error)
-            IconButton(
-              tooltip: 'Retry wallet balance',
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh, size: 18),
-            ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: OutlinedButton(
-              onPressed: onHistory,
-              style: style,
-              child: const Text('Chat history', textAlign: TextAlign.center),
-            ),
+        ),
+        if (error)
+          IconButton(
+            tooltip: 'Retry wallet balance',
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
           ),
-        ],
-      ),
+      ],
     );
   }
 }

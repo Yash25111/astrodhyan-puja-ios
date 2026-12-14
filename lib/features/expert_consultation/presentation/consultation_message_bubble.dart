@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_endpoints.dart';
+import '../../../services/url_launcher_service.dart';
 import '../../../widgets/app_dialog.dart';
+import '../../../widgets/app_snackbar.dart';
+import '../data/product_message_parser.dart';
 import '../data/puja_message_parser.dart';
 import '../domain/consultation.dart';
+import 'product_message_content.dart';
 import 'puja_message_content.dart';
 
 /// Shared by a live consultation and the saved conversation transcript.
@@ -15,8 +19,6 @@ class ConsultationMessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPuja = PujaMessageParser.isPujaMessage(message.content);
-    final puja = isPuja ? PujaMessageParser.tryParse(message.content) : null;
     final colors = Theme.of(context).colorScheme;
     final background = message.isMine ? colors.primary : colors.surface;
     final foreground = message.isMine ? colors.onPrimary : colors.onSurface;
@@ -75,31 +77,7 @@ class ConsultationMessageBubble extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (isPuja)
-                        if (puja != null)
-                          PujaMessageContent(
-                            puja: puja,
-                            foregroundColor: foreground,
-                          )
-                        else
-                          Text(
-                            'Puja information unavailable',
-                            style: TextStyle(color: foreground),
-                          )
-                      else if (message.isImage)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: _ChatPhoto(url: message.content),
-                        )
-                      else
-                        SelectableText(
-                          message.content,
-                          style: TextStyle(
-                            color: foreground,
-                            fontSize: 15,
-                            height: 1.35,
-                          ),
-                        ),
+                      _buildContent(foreground),
                       if (timestamp != null || confirmed || failed)
                         Padding(
                           padding: const EdgeInsets.only(top: 3),
@@ -157,6 +135,102 @@ class ConsultationMessageBubble extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildContent(Color foreground) {
+    final content = message.content;
+    final textStyle = TextStyle(color: foreground, fontSize: 15, height: 1.35);
+
+    // Chat step 1: Check for the product prefix in the shared bubble so both
+    // live chat and saved conversations can render the same product card.
+    if (ProductMessageParser.isProductMessage(content)) {
+      final recommendation = ProductMessageParser.tryParse(content);
+      if (recommendation == null) {
+        return Text(
+          'Product information unavailable',
+          style: TextStyle(color: foreground),
+        );
+      }
+      return ProductMessageContent(
+        product: recommendation.product,
+        hasStockQuantity: recommendation.hasStockQuantity,
+        foregroundColor: foreground,
+      );
+    }
+
+    if (PujaMessageParser.isPujaMessage(content)) {
+      final puja = PujaMessageParser.tryParse(content);
+      if (puja == null) {
+        return Text(
+          'Puja information unavailable',
+          style: TextStyle(color: foreground),
+        );
+      }
+      return PujaMessageContent(puja: puja, foregroundColor: foreground);
+    }
+
+    if (message.isImage) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: _ChatPhoto(url: content),
+      );
+    }
+
+    // Chat step 4: Pull out a leading web URL and keep any following text.
+    final text = content.trimLeft();
+    final url = _ChatLink.leadingUrl(text);
+    if (url != null) return _ChatLink(text: text, url: url, style: textStyle);
+
+    return SelectableText(content, style: textStyle);
+  }
+}
+
+class _ChatLink extends StatelessWidget {
+  const _ChatLink({required this.text, required this.url, required this.style});
+
+  static final _leadingWebUrl = RegExp(
+    r'^https?://[^\s<>]+',
+    caseSensitive: false,
+  );
+
+  final String text;
+  final String url;
+  final TextStyle style;
+
+  static String? leadingUrl(String text) {
+    final candidate = _leadingWebUrl.stringMatch(text);
+    if (candidate == null) return null;
+    final uri = Uri.tryParse(candidate);
+    return uri != null && uri.host.isNotEmpty ? candidate : null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    link: true,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        // Chat step 5: Open the URL only when tapped and report a failed launch.
+        onTap: () async {
+          final opened = await UrlLauncherService.openUrl(url);
+          if (!opened && context.mounted) {
+            AppSnackBar.error(context, 'Could not open the link.');
+          }
+        },
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: url,
+                style: const TextStyle(decoration: TextDecoration.underline),
+              ),
+              TextSpan(text: text.substring(url.length)),
+            ],
+          ),
+          style: style,
+        ),
+      ),
+    ),
+  );
 }
 
 class _BubbleTailPainter extends CustomPainter {

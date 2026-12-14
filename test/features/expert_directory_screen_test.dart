@@ -71,7 +71,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Professional Puja Experts'));
+      await tester.tap(find.text('Puja Experts'));
       await tester.pumpAndSettle();
       expect(find.text('First Expert'), findsOneWidget);
 
@@ -90,6 +90,74 @@ void main() {
       expect(directory.requests, 3);
       expect(find.text('Updated Expert'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+  testWidgets(
+    'search filters loaded expert names and clears without a request',
+    (tester) async {
+      // Step 1: Open the directory with two experts and count directory loads.
+      final service = HttpService(
+        storage: LocalStorage(),
+        client: MockClient((_) async => throw StateError('Unexpected request')),
+      );
+      addTearDown(service.dispose);
+      final directory = _TestDirectory(service, [
+        Completer<List<PujaExpert>>()..complete(const [
+          PujaExpert(id: 'first', name: 'Anita Sharma'),
+          PujaExpert(id: 'sharma', name: 'Amit Verma'),
+        ]),
+        Completer<List<PujaExpert>>()..complete(const [
+          PujaExpert(id: 'updated', name: 'Priya Sharma'),
+          PujaExpert(id: 'sharma', name: 'Amit Verma'),
+        ]),
+      ]);
+      final socket = ConsultationSocket(url: '');
+      addTearDown(socket.close);
+      await tester.pumpWidget(
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<ExpertDirectory>.value(value: directory),
+            RepositoryProvider<ConsultationSocket>.value(value: socket),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(body: ExpertConsultationEntry()),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Puja Experts'));
+      await tester.pumpAndSettle();
+      expect(find.text('Anita Sharma'), findsOneWidget);
+      expect(find.text('Amit Verma'), findsOneWidget);
+
+      // Step 2: A partial name matches regardless of case or padding spaces.
+      final searchField = find.byType(TextField);
+      await tester.enterText(searchField, '  SHAR  ');
+      await tester.pumpAndSettle();
+      expect(find.text('Anita Sharma'), findsOneWidget);
+      expect(find.text('Amit Verma'), findsNothing);
+      expect(directory.requests, 1);
+
+      // Step 3: An unmatched query shows a message in the scrollable list.
+      await tester.enterText(searchField, 'priya');
+      await tester.pumpAndSettle();
+      expect(find.text('No experts match your search.'), findsOneWidget);
+
+      // Step 4: Pull to refresh while searching and keep filtering the new list.
+      await tester.drag(find.byType(ListView), const Offset(0, 350));
+      await tester.pumpAndSettle();
+      expect(directory.requests, 2);
+      expect(find.text('Priya Sharma'), findsOneWidget);
+      expect(find.text('Anita Sharma'), findsNothing);
+      expect(find.text('Amit Verma'), findsNothing);
+
+      // Step 5: The clear button restores all results without another load.
+      await tester.tap(find.byIcon(Icons.clear));
+      await tester.pumpAndSettle();
+      expect(find.text('Priya Sharma'), findsOneWidget);
+      expect(find.text('Amit Verma'), findsOneWidget);
+      expect(find.text('No experts match your search.'), findsNothing);
+      expect(directory.requests, 2);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
@@ -157,7 +225,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Professional Puja Experts'));
+      await tester.tap(find.text('Puja Experts'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('First Expert'));
       await tester.pumpAndSettle();
@@ -251,10 +319,9 @@ void main() {
       expect(find.byType(ConsultationScreen), findsNothing);
       expect(
         tester
-            .widget<TextFormField>(find.byType(TextFormField).first)
-            .controller!
-            .text,
-        'Guest Devotee',
+            .widget<ListTile>(find.widgetWithText(ListTile, 'Guest Devotee'))
+            .selected,
+        isTrue,
       );
       await tester.tap(find.text('Start call'));
       await tester.pumpAndSettle();
