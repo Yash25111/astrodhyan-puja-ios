@@ -35,6 +35,8 @@ class _PujaAppState extends State<PujaApp> {
   late final PujaRepository pujaRepository;
   late final BookingRepository bookingRepository;
   late final ProfileRepository profileRepository;
+  late final AuthBloc authBloc;                       // NEW
+  final navigatorKey = GlobalKey<NavigatorState>();
   final consultationConfig = const ConsultationConfig();
   late final consultationSocket = ConsultationSocket(url: consultationConfig.socketUrl);
   @override
@@ -46,9 +48,14 @@ class _PujaAppState extends State<PujaApp> {
     pujaRepository = PujaRepository(http: http);
     bookingRepository = BookingRepository(http: http);
     profileRepository = ProfileRepository(http: http, storage: storage);
+
+    authBloc = AuthBloc(authRepository)..add(const AuthStarted());
+    http.onForbidden = () => authBloc.add(const LogoutRequested());
   }
   @override
   void dispose() {
+    http.onForbidden = null;
+    authBloc.close();
     if (ConsultationConnection.isSupported) unawaited(consultationSocket.close());
     http.dispose();
     super.dispose();
@@ -73,9 +80,11 @@ class _PujaAppState extends State<PujaApp> {
     ],
     child: MultiBlocProvider(
     providers: [
-    BlocProvider(
-    create: (_) => AuthBloc(authRepository)..add(const AuthStarted()),
-    ),
+
+      BlocProvider(
+        create: (_) => AuthBloc(authRepository)..add(const AuthStarted()),
+      ),
+      BlocProvider.value(value: authBloc),
     BlocProvider(create: (_) => PujaBloc(pujaRepository)),
     BlocProvider(create: (_) => BookingBloc(bookingRepository)),
     BlocProvider(create: (_) => HistoryBloc(bookingRepository)),

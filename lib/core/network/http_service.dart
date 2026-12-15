@@ -13,10 +13,17 @@ class HttpService {
     required this.storage,
     http.Client? client,
     this.timeout = const Duration(seconds: 30),
+    this.onForbidden,
   }) : _client = client ?? http.Client();
+
   final LocalStorage storage;
   final http.Client _client;
   final Duration timeout;
+
+  /// Called when an authenticated request returns 403.
+  /// Set it after AuthBloc is created.
+  VoidCallback? onForbidden;
+
   Uri _uri(String path, [Map<String, dynamic>? query]) {
     final base = path.startsWith('http')
         ? Uri.parse(path)
@@ -51,13 +58,14 @@ class HttpService {
   }
 
   Future<dynamic> get(
-    String path, {
-    Map<String, dynamic>? query,
-    bool auth = true,
-    String? language,
-  }) async {
+      String path, {
+        Map<String, dynamic>? query,
+        bool auth = true,
+        String? language,
+      }) async {
     return _request(
-      () async => _client.get(
+      auth: auth,
+          () async => _client.get(
         _uri(path, query),
         headers: await _headers(auth: auth, language: language, json: false),
       ),
@@ -65,13 +73,14 @@ class HttpService {
   }
 
   Future<dynamic> post(
-    String path, {
-    Map<String, dynamic>? body,
-    bool auth = true,
-    String? language,
-  }) {
+      String path, {
+        Map<String, dynamic>? body,
+        bool auth = true,
+        String? language,
+      }) {
     return _request(
-      () async => _client.post(
+      auth: auth,
+          () async => _client.post(
         _uri(path),
         headers: await _headers(auth: auth, language: language),
         body: jsonEncode(body ?? <String, dynamic>{}),
@@ -80,13 +89,14 @@ class HttpService {
   }
 
   Future<dynamic> put(
-    String path, {
-    Map<String, dynamic>? body,
-    bool auth = true,
-    String? language,
-  }) {
+      String path, {
+        Map<String, dynamic>? body,
+        bool auth = true,
+        String? language,
+      }) {
     return _request(
-      () async => _client.put(
+      auth: auth,
+          () async => _client.put(
         _uri(path),
         headers: await _headers(auth: auth, language: language),
         body: jsonEncode(body ?? <String, dynamic>{}),
@@ -96,22 +106,23 @@ class HttpService {
 
   /// Semantic alias for PUT, useful when repository methods are named `update*`.
   Future<dynamic> update(
-    String path, {
-    Map<String, dynamic>? body,
-    bool auth = true,
-    String? language,
-  }) {
+      String path, {
+        Map<String, dynamic>? body,
+        bool auth = true,
+        String? language,
+      }) {
     return put(path, body: body, auth: auth, language: language);
   }
 
   Future<dynamic> patch(
-    String path, {
-    Map<String, dynamic>? body,
-    bool auth = true,
-    String? language,
-  }) {
+      String path, {
+        Map<String, dynamic>? body,
+        bool auth = true,
+        String? language,
+      }) {
     return _request(
-      () async => _client.patch(
+      auth: auth,
+          () async => _client.patch(
         _uri(path),
         headers: await _headers(auth: auth, language: language),
         body: jsonEncode(body ?? <String, dynamic>{}),
@@ -120,12 +131,13 @@ class HttpService {
   }
 
   Future<dynamic> delete(
-    String path, {
-    Map<String, dynamic>? body,
-    bool auth = true,
-  }) {
+      String path, {
+        Map<String, dynamic>? body,
+        bool auth = true,
+      }) {
     return _request(
-      () async => _client.delete(
+      auth: auth,
+          () async => _client.delete(
         _uri(path),
         headers: await _headers(auth: auth),
         body: body == null ? null : jsonEncode(body),
@@ -134,12 +146,12 @@ class HttpService {
   }
 
   Future<dynamic> putMultipart(
-    String path, {
-    required Map<String, String> fields,
-    String? filePath,
-    String fileField = 'profile_img',
-    bool auth = true,
-  }) => _multipart(
+      String path, {
+        required Map<String, String> fields,
+        String? filePath,
+        String fileField = 'profile_img',
+        bool auth = true,
+      }) => _multipart(
     'PUT',
     path,
     fields: fields,
@@ -149,12 +161,12 @@ class HttpService {
   );
 
   Future<dynamic> postMultipart(
-    String path, {
-    required Map<String, String> fields,
-    required String filePath,
-    required String fileField,
-    bool auth = true,
-  }) => _multipart(
+      String path, {
+        required Map<String, String> fields,
+        required String filePath,
+        required String fileField,
+        bool auth = true,
+      }) => _multipart(
     'POST',
     path,
     fields: fields,
@@ -164,13 +176,13 @@ class HttpService {
   );
 
   Future<dynamic> _multipart(
-    String method,
-    String path, {
-    required Map<String, String> fields,
-    required String? filePath,
-    required String fileField,
-    required bool auth,
-  }) async {
+      String method,
+      String path, {
+        required Map<String, String> fields,
+        required String? filePath,
+        required String fileField,
+        required bool auth,
+      }) async {
     final request = http.MultipartRequest(method, _uri(path));
     request.headers.addAll(await _headers(auth: auth, json: false));
     request.fields.addAll(fields);
@@ -185,7 +197,7 @@ class HttpService {
       final streamed = await request.send().timeout(timeout);
       final response = await http.Response.fromStream(streamed);
       await _captureToken(response);
-      return _decode(response);
+      return _decode(response, auth: auth);
     } on TimeoutException catch (e) {
       throw ApiException('Request timed out. Please try again.', cause: e);
     } on SocketException catch (e) {
@@ -193,11 +205,14 @@ class HttpService {
     }
   }
 
-  Future<dynamic> _request(Future<http.Response> Function() request) async {
+  Future<dynamic> _request(
+      Future<http.Response> Function() request, {
+        required bool auth,
+      }) async {
     try {
       final response = await request().timeout(timeout);
       await _captureToken(response);
-      return _decode(response);
+      return _decode(response, auth: auth);
     } on TimeoutException catch (e) {
       throw ApiException('Request timed out. Please try again.', cause: e);
     } on SocketException catch (e) {
@@ -210,8 +225,8 @@ class HttpService {
   Future<void> _captureToken(http.Response response) async {
     final refreshed =
         response.headers['x-refreshed-token'] ??
-        response.headers['x-access-token'] ??
-        response.headers['access-token'];
+            response.headers['x-access-token'] ??
+            response.headers['access-token'];
     if (refreshed != null && refreshed.isNotEmpty) {
       await storage.setString(LocalStorage.accessToken, refreshed);
     }
@@ -224,7 +239,7 @@ class HttpService {
     }
   }
 
-  dynamic _decode(http.Response response) {
+  dynamic _decode(http.Response response, {required bool auth}) {
     final rawBody = response.body;
     _logApiResponse(response, rawBody);
     dynamic body;
@@ -234,6 +249,8 @@ class HttpService {
       body = rawBody;
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      // 403 on an authenticated request: session is no longer valid.
+      if (response.statusCode == 403 && auth) onForbidden?.call();
       final message = body is Map && body['message'] != null
           ? '${body['message']}'
           : response.reasonPhrase ?? 'Request failed';

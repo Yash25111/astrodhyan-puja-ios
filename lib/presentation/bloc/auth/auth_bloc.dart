@@ -121,6 +121,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   Future<void> _logout(LogoutRequested e, Emitter<AuthState> o) async {
+    if (state.status == AuthStatus.unauthenticated) return;
     await repo.logout();
     o(const AuthState(status: AuthStatus.unauthenticated));
   }
