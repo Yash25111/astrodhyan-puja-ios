@@ -9,8 +9,8 @@ class ApiEndpoints {
   static const appOrigin = 'http://3.108.80.130:5001';
   static const baseUrl = '$appOrigin/api';
   static const publicAssetPath = '/public/';
-  // static const imageBaseUrl = 'https://pub-f74779ae9f9d4d02aa3012572bca5709.r2.dev';
-  static const imageBaseUrl = '$appOrigin/public';
+  static const imageBaseUrl = 'https://pub-f74779ae9f9d4d02aa3012572bca5709.r2.dev';
+  // static const imageBaseUrl = '$appOrigin/public';
   static const login = '/user/auth/login';
   static const verifyOtp = '/user/auth/verify_otp';
   static const pujaHome = '/user/dashboard/getPujaHomePageData';

@@ -27,7 +27,7 @@ class AuthRepository {
         'otp': otp,
         'deviceToken': await DeviceInfo.deviceToken(),
         'deviceId': await DeviceInfo.deviceId(),
-        'platform': 'app',
+        'platform': 'ios',
         'city': '',
         'state': '',
         'referralCode': '',
