@@ -54,14 +54,40 @@ class _ConsultationChatState extends State<ConsultationChat> {
   }
 
   Future<void> _sendImage() async {
+    if (_uploading || !widget.state.canSend) return;
     setState(() => _uploading = true);
     try {
+      // Photo step 2: Let the user take a photo or choose one from the library.
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        useSafeArea: true,
+        builder: (sheetContext) => SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Camera'),
+                onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Photo library'),
+                onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (source == null || !mounted || !widget.state.canSend) return;
       final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
+        source: source,
         maxWidth: 1600,
         imageQuality: 85,
       );
       if (file == null || !mounted || !widget.state.canSend) return;
+      // Photo step 3: Upload the file, then send its returned URL as an image.
       final imageUrl = await widget.directory.uploadImage(
         path: file.path,
         name: file.name,

@@ -193,16 +193,10 @@ class HttpService {
       }
       request.files.add(await http.MultipartFile.fromPath(fileField, filePath));
     }
-    try {
-      final streamed = await request.send().timeout(timeout);
-      final response = await http.Response.fromStream(streamed);
-      await _captureToken(response);
-      return _decode(response, auth: auth);
-    } on TimeoutException catch (e) {
-      throw ApiException('Request timed out. Please try again.', cause: e);
-    } on SocketException catch (e) {
-      throw ApiException('No internet connection.', cause: e);
-    }
+    return _request(
+      () async => http.Response.fromStream(await _client.send(request)),
+      auth: auth,
+    );
   }
 
   Future<dynamic> _request(

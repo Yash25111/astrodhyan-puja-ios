@@ -9,6 +9,7 @@ class ApiEndpoints {
   static const appOrigin = 'http://3.108.80.130:5001';
   static const baseUrl = '$appOrigin/api';
   static const publicAssetPath = '/public/';
+  // static const imageBaseUrl = 'https://pub-f74779ae9f9d4d02aa3012572bca5709.r2.dev';
   static const imageBaseUrl = '$appOrigin/public';
   static const login = '/user/auth/login';
   static const verifyOtp = '/user/auth/verify_otp';
@@ -66,8 +67,10 @@ class ApiEndpoints {
   // Chat/call sockets follow the same server as the app's REST base URL.
   static const consultationSocketUrl = baseUrl;
   static const socketIoPath = '/socket.io/';
+  // Photo step 1: Enable the shared media upload route on the app server.
   static const consultationImageUploadUrl = String.fromEnvironment(
     'PUJA_EXPERT_IMAGE_UPLOAD_URL',
+    defaultValue: '$consultationBaseUrl/media/upload',
   );
 
   // Authenticated account routes use the consultation server, including when

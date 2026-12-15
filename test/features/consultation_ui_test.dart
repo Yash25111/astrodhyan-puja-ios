@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:puja_experts/core/network/http_service.dart';
 import 'package:puja_experts/core/storage/local_storage.dart';
 import 'package:puja_experts/features/expert_consultation/application/consultation_cubit.dart';
@@ -269,6 +271,62 @@ void main() {
     },
   );
 
+  testWidgets('picks a chat photo and sends the uploaded URL as an image', (
+    tester,
+  ) async {
+    final session = _Session(ConsultationType.chat);
+    addTearDown(session.close);
+    final directory = _ChatPhotoDirectory(session.directory.http);
+    const picker = MethodChannel('plugins.flutter.io/image_picker');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final pickedSources = <int>[];
+    messenger.setMockMethodCallHandler(picker, (call) async {
+      expect(call.method, 'pickImage');
+      final source = (call.arguments as Map)['source'] as int;
+      pickedSources.add(source);
+      return source == ImageSource.gallery.index ? '/tmp/chat-photo.jpg' : null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
+
+    await session.controller.start();
+    session.signaling.push(SignalType.answered, {'call_id': 'chat-session'});
+    await _pumpSession(tester, session, directory: directory);
+    final attach = find.byTooltip('Attach photo');
+
+    await tester.tap(attach);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('Camera'));
+    await tester.pumpAndSettle();
+    expect(pickedSources, [ImageSource.camera.index]);
+    expect(session.signaling.sent, isEmpty);
+
+    await tester.tap(attach);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('Photo library'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(pickedSources, [
+      ImageSource.camera.index,
+      ImageSource.gallery.index,
+    ]);
+    expect(directory.pickedImage, (
+      path: '/tmp/chat-photo.jpg',
+      name: 'chat-photo.jpg',
+    ));
+    expect(session.signaling.sent, isEmpty);
+
+    const url = 'https://example.com/chat-photo.jpg';
+    directory.upload.complete(url);
+    await tester.pumpAndSettle();
+    expect(session.signaling.sent.single.content, url);
+    expect(session.signaling.sent.single.isImage, isTrue);
+    session.controller.end();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'button and keyboard Send keep focus without pending status text',
     (tester) async {
@@ -343,7 +401,11 @@ void main() {
   );
 }
 
-Future<void> _pumpSession(WidgetTester tester, _Session session) async {
+Future<void> _pumpSession(
+  WidgetTester tester,
+  _Session session, {
+  ExpertDirectory? directory,
+}) async {
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
@@ -356,7 +418,7 @@ Future<void> _pumpSession(WidgetTester tester, _Session session) async {
         ),
         home: RepaintBoundary(
           key: const ValueKey('session-preview'),
-          child: ConsultationScreen(directory: session.directory),
+          child: ConsultationScreen(directory: directory ?? session.directory),
         ),
       ),
     ),
@@ -433,6 +495,20 @@ class _Session {
   Future<void> close() async {
     await controller.close();
     _http.dispose();
+  }
+}
+
+class _ChatPhotoDirectory extends ExpertDirectory {
+  _ChatPhotoDirectory(HttpService http)
+    : super(http, const ConsultationConfig());
+
+  final upload = Completer<String>();
+  ({String path, String name})? pickedImage;
+
+  @override
+  Future<String> uploadImage({required String path, required String name}) {
+    pickedImage = (path: path, name: name);
+    return upload.future;
   }
 }
 

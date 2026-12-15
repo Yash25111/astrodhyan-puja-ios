@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,7 +84,7 @@ void main() {
         endpoint: Uri.parse(config.directoryUrl),
         publicAssets: true,
       );
-      expect(image, '${ApiEndpoints.imageBaseUrl}/uploads/expert.png');
+      expect(image, '${ApiEndpoints.appOrigin}/public/uploads/expert.png');
       expect(ApiEndpoints.isConsultationUrl(image), isTrue);
       expect(
         ApiEndpoints.isConsultationUrl('http://other.example.com/photo.png'),
@@ -99,6 +100,43 @@ void main() {
       expect(foreign.isConfigured, isFalse);
     },
   );
+
+  test('uploads chat photos using the default multipart API', () async {
+    final temp = Directory.systemTemp.createTempSync('chat-photo-test-');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final photo = File('${temp.path}/chat-photo.jpg')
+      ..writeAsStringSync('photo-bytes');
+    var requests = 0;
+    const config = ConsultationConfig();
+    expect(config.supportsImageUpload, isTrue);
+    final repository = directory(config, (request) async {
+      requests++;
+      expect(request.method, 'POST');
+      expect(request.url.origin, ApiEndpoints.appOrigin);
+      expect(request.url.path, '/api/media/upload');
+      expect(request.headers['authorization'], 'Bearer test-token');
+      expect(
+        request.headers['content-type'],
+        startsWith('multipart/form-data; boundary='),
+      );
+      expect(request.body, contains('name="name"'));
+      expect(request.body, contains('name="file"; filename="chat-photo.jpg"'));
+      expect(request.body, contains('photo-bytes'));
+      return http.Response(
+        jsonEncode({
+          'data': {'fileUrl': '/public/uploads/chat-photo.jpg'},
+        }),
+        201,
+      );
+    });
+
+    final url = await repository.uploadImage(
+      path: photo.path,
+      name: 'chat-photo.jpg',
+    );
+    expect(url, '${ApiEndpoints.appOrigin}/public/uploads/chat-photo.jpg');
+    expect(requests, 1);
+  });
 
   test(
     'default directory lists active experts across skills and maps availability',

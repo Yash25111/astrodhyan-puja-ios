@@ -50,8 +50,10 @@ The configured app origin may use HTTP for consultations, uploads and photos.
 Independent service and image hosts require HTTPS. The old independent socket-server environment override is no longer used.
 Hot restart the app after changing the base URL so the app-scoped socket is
 created with the updated server address.
-Set `PUJA_EXPERT_IMAGE_UPLOAD_URL` to enable photo attachments. It accepts
-multipart POST with a `file` part and a `name` field and returns a URL on the app server or an HTTPS URL.
+Chat photos use `POST /api/media/upload` by default. Set
+`PUJA_EXPERT_IMAGE_UPLOAD_URL` to point to a different upload endpoint.
+The app sends a multipart `file` part and `name` field, then sends the
+returned app-server or HTTPS URL as an image message.
 
 ## Debug logs
 
