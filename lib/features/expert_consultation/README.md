@@ -96,7 +96,7 @@ Chat uses `send_message`, `receive_message`, and the typing events. An outgoing
 message is confirmed by a Socket.IO acknowledgement or an echo with the same
 `client_message_id`. A server without either can still deliver the message
 without a delivery label in the UI. Internal delivery state still tracks
-acknowledgements and explicit failures; confirmed messages show a sent check.
+acknowledgements and explicit failures. Confirmed user messages show a double tick.
 
 Agora receives its credentials from the session events. `call_connected` may
 include `maximum_minutes` for the consultation countdown. iOS microphone
@@ -128,7 +128,9 @@ host and API prefix:
 balance card, formatting,
 refresh, retry, deduplication and pagination across the account screens.
 `presentation/consultation_message_bubble.dart` is shared by live and saved chat.
-Saved transcripts group messages by their local calendar day. Today and Yesterday
+Messages typed as audio or voice play from their URL inside live chat and saved
+transcripts. Each conversation plays one recording at a time.
+Saved transcripts group messages by their displayed calendar day. Today and Yesterday
 appear once per group; older groups use `dd MMM yyyy`. Each message retains its
 time inside the bubble. Groups stay together across pagination, and reading a
 saved conversation does not start a paid session.

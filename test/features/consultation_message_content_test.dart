@@ -8,9 +8,12 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:puja_experts/core/network/http_service.dart';
 import 'package:puja_experts/core/storage/local_storage.dart';
+import 'package:puja_experts/features/expert_consultation/data/expert_account_repository.dart';
+import 'package:puja_experts/features/expert_consultation/data/expert_directory.dart';
 import 'package:puja_experts/features/expert_consultation/data/product_message_parser.dart';
 import 'package:puja_experts/features/expert_consultation/domain/consultation.dart';
 import 'package:puja_experts/features/expert_consultation/presentation/consultation_message_bubble.dart';
+import 'package:puja_experts/features/expert_consultation/presentation/expert_chat_history_screen.dart';
 import 'package:puja_experts/features/shop/data/shop_repository.dart';
 import 'package:puja_experts/features/shop/presentation/shop_product_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -109,6 +112,142 @@ void main() {
     expect(find.byType(ShopProductScreen), findsOneWidget);
     expect(paths, contains('/api/user/product/bracelet-1'));
     expect(find.text('Rudraksha Bracelet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('saved audio messages play their URLs one at a time', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const firstUrl = 'https://example.com/first.m4a';
+    const secondUrl = 'https://example.com/second.mp3';
+    final service = HttpService(
+      storage: LocalStorage(),
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'data': [
+              {
+                '_id': 'first',
+                'sender': 'expert',
+                'message': firstUrl,
+                'message_type': 'voice',
+                'timestamp': '2026-12-15T10:30:00Z',
+              },
+              {
+                '_id': 'second',
+                'sender': 'user',
+                'message': secondUrl,
+                'messageType': 'audio',
+                'timestamp': '2026-12-15T10:31:00Z',
+              },
+              {
+                '_id': 'invalid',
+                'sender': 'expert',
+                'message': 'invalid-url',
+                'type': 'audio',
+                'timestamp': '2026-12-15T10:32:00Z',
+              },
+            ],
+            'pagination': {'currentPage': 1, 'totalPages': 1},
+          }),
+          200,
+        ),
+      ),
+    );
+    addTearDown(service.dispose);
+
+    const global = MethodChannel('xyz.luan/audioplayers.global');
+    const globalEvents = EventChannel('xyz.luan/audioplayers.global/events');
+    const player = MethodChannel('xyz.luan/audioplayers');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    final events = <String, MockStreamHandlerEventSink>{};
+    messenger.setMockMethodCallHandler(global, (_) async => null);
+    messenger.setMockStreamHandler(
+      globalEvents,
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
+    messenger.setMockMethodCallHandler(player, (call) async {
+      calls.add(call);
+      final args = call.arguments as Map;
+      final id = args['playerId'] as String;
+      if (call.method == 'create') {
+        final channel = EventChannel('xyz.luan/audioplayers/events/$id');
+        messenger.setMockStreamHandler(
+          channel,
+          MockStreamHandler.inline(
+            onListen: (_, sink) {
+              events[id] = sink;
+            },
+          ),
+        );
+        addTearDown(() => messenger.setMockStreamHandler(channel, null));
+      }
+      if (call.method == 'setSourceUrl') {
+        events[id]!.success({'event': 'audio.onPrepared', 'value': true});
+        events[id]!.success({'event': 'audio.onDuration', 'value': 12000});
+      }
+      return call.method == 'getCurrentPosition' ? 3000 : null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(global, null);
+      messenger.setMockStreamHandler(globalEvents, null);
+      messenger.setMockMethodCallHandler(player, null);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ExpertChatTranscriptScreen(
+          expert: const PujaExpert(id: 'expert-1', name: 'Expert'),
+          repository: ExpertAccountRepository(
+            service,
+            const ConsultationConfig(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Audio unavailable'), findsOneWidget);
+    expect(find.text(firstUrl), findsNothing);
+    expect(find.text(secondUrl), findsNothing);
+    expect(calls, isEmpty);
+
+    Finder playFor(String id) => find.descendant(
+      of: find.byWidgetPredicate(
+        (widget) =>
+            widget is ConsultationMessageBubble && widget.message.id == id,
+      ),
+      matching: find.byTooltip('Play audio message'),
+    );
+
+    await tester.tap(playFor('first'));
+    await tester.pumpAndSettle();
+    final firstSource = calls.singleWhere(
+      (call) => call.method == 'setSourceUrl',
+    );
+    expect(firstSource.arguments, containsPair('url', firstUrl));
+    expect(firstSource.arguments, containsPair('isLocal', false));
+    expect(find.text('0:03 / 0:12'), findsOneWidget);
+    await tester.tap(find.byTooltip('Pause audio message'));
+    await tester.pumpAndSettle();
+    expect(calls.any((call) => call.method == 'pause'), isTrue);
+    await tester.tap(playFor('first'));
+    await tester.pumpAndSettle();
+    expect(calls.where((call) => call.method == 'setSourceUrl'), hasLength(1));
+
+    await tester.tap(playFor('second'));
+    await tester.pumpAndSettle();
+    final sources = calls.where((call) => call.method == 'setSourceUrl');
+    expect(sources, hasLength(2));
+    expect(sources.last.arguments, containsPair('url', secondUrl));
+    expect(calls.where((call) => call.method == 'create'), hasLength(1));
+    expect(calls.where((call) => call.method == 'release'), hasLength(1));
+    expect(find.byTooltip('Pause audio message'), findsOneWidget);
+    expect(playFor('first'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(calls.where((call) => call.method == 'release'), hasLength(2));
     expect(tester.takeException(), isNull);
   });
 

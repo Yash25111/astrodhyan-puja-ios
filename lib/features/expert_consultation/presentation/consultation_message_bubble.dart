@@ -7,11 +7,12 @@ import '../../../widgets/app_snackbar.dart';
 import '../data/product_message_parser.dart';
 import '../data/puja_message_parser.dart';
 import '../domain/consultation.dart';
+import 'chat_audio_message_content.dart';
 import 'product_message_content.dart';
 import 'puja_message_content.dart';
 
 /// Shared by a live consultation and the saved conversation transcript.
-/// Receipt text stays out of the bubble; a check only appears after confirmation.
+/// A double tick marks a confirmed outgoing message.
 class ConsultationMessageBubble extends StatelessWidget {
   const ConsultationMessageBubble({super.key, required this.message});
 
@@ -25,7 +26,8 @@ class ConsultationMessageBubble extends StatelessWidget {
     final metadata = message.isMine
         ? colors.onPrimary.withValues(alpha: 0.78)
         : colors.onSurfaceVariant;
-    final timestamp = message.sentAt;
+    // Chat time step 2: Format the server's clock time as shown in the bubble.
+    final timestamp = message.displayTime;
     final confirmed =
         message.isMine && message.delivery == MessageDelivery.confirmed;
     final failed = message.isMine && message.delivery == MessageDelivery.failed;
@@ -89,7 +91,7 @@ class ConsultationMessageBubble extends StatelessWidget {
                                   MaterialLocalizations.of(
                                     context,
                                   ).formatTimeOfDay(
-                                    TimeOfDay.fromDateTime(timestamp.toLocal()),
+                                    TimeOfDay.fromDateTime(timestamp),
                                   ),
                                   style: TextStyle(
                                     fontSize: 10,
@@ -101,7 +103,7 @@ class ConsultationMessageBubble extends StatelessWidget {
                                 Tooltip(
                                   message: 'Sent',
                                   child: Icon(
-                                    Icons.check,
+                                    Icons.done_all,
                                     size: 14,
                                     color: metadata,
                                   ),
@@ -139,6 +141,16 @@ class ConsultationMessageBubble extends StatelessWidget {
   Widget _buildContent(Color foreground) {
     final content = message.content;
     final textStyle = TextStyle(color: foreground, fontSize: 15, height: 1.35);
+
+    // Audio step 2: Audio links use the inline player. Regular links still
+    // use the browser action below.
+    if (message.type == ConsultationMessageType.audio) {
+      return ChatAudioMessageContent(
+        messageId: message.id,
+        link: content,
+        foregroundColor: foreground,
+      );
+    }
 
     // Chat step 1: Check for the product prefix in the shared bubble so both
     // live chat and saved conversations can render the same product card.

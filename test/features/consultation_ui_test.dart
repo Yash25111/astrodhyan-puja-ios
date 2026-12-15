@@ -195,10 +195,22 @@ void main() {
         'call_id': 'chat-session',
         'sender': 'expert',
         'message': 'Welcome. How can I help with your Puja?',
-        'timestamp': '2026-11-23T10:30:00Z',
+        'timestamp': '2026-11-23T10:30:00-06:00',
       });
       await _pumpSession(tester, session);
       expect(find.text('01:15:00'), findsOneWidget);
+      expect(find.text('10:30 AM'), findsOneWidget);
+      expect(find.byIcon(Icons.done_all), findsNothing);
+      const audioUrl = 'https://example.com/live-note.m4a';
+      session.signaling.push(SignalType.message, {
+        'call_id': 'chat-session',
+        'sender': 'expert',
+        'message': audioUrl,
+        'type': 'audio',
+      });
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Play audio message'), findsOneWidget);
+      expect(find.text(audioUrl), findsNothing);
       expect(
         find.text('Welcome. How can I help with your Puja?'),
         findsOneWidget,
@@ -302,6 +314,21 @@ void main() {
         'First message',
         'Second message',
       ]);
+      expect(find.byIcon(Icons.done_all), findsNothing);
+      session.signaling.push(SignalType.message, {
+        'call_id': 'chat-session',
+        'sender': 'user',
+        'message': 'Second message',
+        'client_message_id': session.signaling.sent.last.id,
+      });
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byTooltip('Sent'),
+          matching: find.byIcon(Icons.done_all),
+        ),
+        findsOneWidget,
+      );
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
       expect(tester.testTextInput.isVisible, isTrue);
       await tester.tap(find.text('Chat duration'));

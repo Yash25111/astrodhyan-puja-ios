@@ -16,15 +16,13 @@ String expertDate(DateTime? date) => date == null
     ? ''
     : DateFormat('dd MMM yyyy, h:mm a', 'en_US').format(date.toLocal());
 
-/// Calendar dates use the device's local day, including across daylight saving
-/// changes. A chat displays this label once above the day's first message.
+/// Compares the supplied calendar date to today's date on the device.
 String expertChatDayLabel(DateTime date, {DateTime? now}) {
-  final local = date.toLocal();
   final today = DateUtils.dateOnly((now ?? DateTime.now()).toLocal());
-  if (DateUtils.isSameDay(local, today)) return 'Today';
+  if (DateUtils.isSameDay(date, today)) return 'Today';
   final yesterday = DateTime(today.year, today.month, today.day - 1);
-  if (DateUtils.isSameDay(local, yesterday)) return 'Yesterday';
-  return DateFormat('dd MMM yyyy', 'en_US').format(local);
+  if (DateUtils.isSameDay(date, yesterday)) return 'Yesterday';
+  return DateFormat('dd MMM yyyy', 'en_US').format(date);
 }
 
 String expertAccountError(Object? error, String fallback) =>

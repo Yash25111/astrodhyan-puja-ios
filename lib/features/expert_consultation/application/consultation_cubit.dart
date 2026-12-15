@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../consultation_debug.dart';
+import '../data/chat_message_type.dart';
 import '../data/consultation_signaling.dart';
 import '../data/voice_audio.dart';
 import '../domain/consultation.dart';
@@ -359,7 +360,9 @@ class ConsultationCubit extends Cubit<ConsultationState> {
       id: '${DateTime.now().microsecondsSinceEpoch}-${_messageSequence++}',
       content: content,
       isMine: true,
-      isImage: isImage,
+      type: isImage
+          ? ConsultationMessageType.image
+          : ConsultationMessageType.text,
       delivery: MessageDelivery.sending,
       sentAt: DateTime.now(),
     );
@@ -420,7 +423,8 @@ class ConsultationCubit extends Cubit<ConsultationState> {
         clientId ??
         'received-${_messageSequence++}';
     if (state.messages.any((message) => message.id == id)) return;
-    final messageType = data['messageType'] ?? data['message_type'];
+    final messageType = readChatMessageType(data);
+    final timestamp = signal.messageTimestamp;
     emit(
       state.copyWith(
         expertTyping: false,
@@ -430,8 +434,9 @@ class ConsultationCubit extends Cubit<ConsultationState> {
             id: id,
             content: content,
             isMine: signal.fromUser,
-            isImage: messageType == 'image',
-            sentAt: signal.sentAt,
+            type: messageType,
+            sentAt: timestamp?.sentAt,
+            serverClockTime: timestamp?.serverClockTime,
           ),
         ],
       ),

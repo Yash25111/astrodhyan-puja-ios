@@ -3,6 +3,8 @@ import '../../../core/network/http_service.dart';
 import '../consultation_debug.dart';
 import '../domain/consultation.dart';
 import '../domain/expert_account.dart';
+import 'chat_message_timestamp.dart';
+import 'chat_message_type.dart';
 import 'expert_directory.dart';
 
 /// Uses the consultation backend and the app's existing authenticated HTTP
@@ -86,6 +88,7 @@ class ExpertAccountRepository {
       );
       if (id.isEmpty) continue;
       final last = _map(row['lastMessage']);
+      final lastMessage = _text(last['message']);
       items.add(
         ExpertConversation(
           expert: PujaExpert(
@@ -95,11 +98,12 @@ class ExpertAccountRepository {
                 : _text(row['name']),
             imageUrl: _imageUrl(row['profile_img']),
           ),
-          lastMessage:
-              (_text(last['messageType']).toLowerCase() == 'image' ||
-                  _text(last['message']).startsWith(_legacyImagePrefix))
-              ? 'Photo'
-              : _text(last['message']),
+          lastMessage: switch (readChatMessageType(last)) {
+            ConsultationMessageType.audio => 'Audio message',
+            ConsultationMessageType.image => 'Photo',
+            _ when lastMessage.startsWith(_legacyImagePrefix) => 'Photo',
+            _ => lastMessage,
+          },
           unreadCount: (_number(row['unreadCount']) ?? 0).toInt(),
           updatedAt: _date(last['timestamp']),
         ),
@@ -132,20 +136,20 @@ class ExpertAccountRepository {
 
   ConsultationMessage _savedMessage(Map row) {
     final raw = _text(row['message']);
-    final prefixedImage = raw.startsWith(_legacyImagePrefix);
+    final type = readChatMessageType(row);
+    final prefixedImage =
+        type != ConsultationMessageType.audio &&
+        raw.startsWith(_legacyImagePrefix);
+    final timestamp = readChatMessageTimestamp(row);
     return ConsultationMessage(
       id: _text(row['_id']),
       content: prefixedImage
           ? raw.substring(_legacyImagePrefix.length).trim()
           : raw,
       isMine: _text(row['sender']).toLowerCase() == 'user',
-      isImage:
-          prefixedImage ||
-          _text(
-                row['messageType'] ?? row['message_type'] ?? row['messagetype'],
-              ).toLowerCase() ==
-              'image',
-      sentAt: _date(row['timestamp']),
+      type: prefixedImage ? ConsultationMessageType.image : type,
+      sentAt: timestamp?.sentAt,
+      serverClockTime: timestamp?.serverClockTime,
     );
   }
 

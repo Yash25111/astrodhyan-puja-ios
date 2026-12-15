@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../widgets/app_appbar.dart';
 import '../../../widgets/app_card.dart';
+import '../application/chat_audio_playback.dart';
 import '../data/expert_account_repository.dart';
 import '../domain/consultation.dart';
 import '../domain/expert_account.dart';
@@ -55,7 +57,7 @@ class _ExpertChatHistoryScreenState extends State<ExpertChatHistoryScreen> {
                   ),
                   if (item.updatedAt != null)
                     Text(
-                      expertChatDayLabel(item.updatedAt!),
+                      expertChatDayLabel(item.updatedAt!.toLocal()),
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
                 ],
@@ -103,37 +105,52 @@ class ExpertChatTranscriptScreen extends StatelessWidget {
             child: Text('Saved conversation · Professional Puja Expert'),
           ),
           Expanded(
-            child: ExpertPagedList<ConsultationMessage>(
-              load: (page) => repository.loadMessages(expert.id, page: page),
-              itemKey: (item) => item.id,
-              reverse: true,
-              compare: (a, b) => (b.sentAt ?? DateTime(1970)).compareTo(
-                a.sentAt ?? DateTime(1970),
-              ),
-              emptyMessage: 'No saved messages in this conversation.',
-              errorMessage: 'Could not load saved messages.',
-              groupHeaderBuilder: (context, item, previous) {
-                final date = item.sentAt?.toLocal();
-                if (date == null ||
-                    DateUtils.isSameDay(date, previous?.sentAt?.toLocal())) {
-                  return null;
-                }
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
-                  child: Text(
-                    expertChatDayLabel(date),
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+            child: ChangeNotifierProvider(
+              create: (_) => ChatAudioPlayback(),
+              child: ExpertPagedList<ConsultationMessage>(
+                load: (page) => repository.loadMessages(expert.id, page: page),
+                itemKey: (item) => item.id,
+                reverse: true,
+                compare: _compareMessages,
+                emptyMessage: 'No saved messages in this conversation.',
+                errorMessage: 'Could not load saved messages.',
+                groupHeaderBuilder: (context, item, previous) {
+                  final date = item.displayTime;
+                  if (date == null ||
+                      DateUtils.isSameDay(date, previous?.displayTime)) {
+                    return null;
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
+                    child: Text(
+                      expertChatDayLabel(date),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                );
-              },
-              itemBuilder: (context, item) =>
-                  ConsultationMessageBubble(message: item),
+                  );
+                },
+                itemBuilder: (context, item) =>
+                    ConsultationMessageBubble(message: item),
+              ),
             ),
           ),
         ],
       ),
     ),
   );
+
+  // Chat time step 3: Group saved messages by the same dates shown in the
+  // bubbles. Within a day, keep the order of the original timestamps.
+  static int _compareMessages(ConsultationMessage a, ConsultationMessage b) {
+    final aDisplay = a.displayTime;
+    final bDisplay = b.displayTime;
+    if (aDisplay == null) return bDisplay == null ? 0 : 1;
+    if (bDisplay == null) return -1;
+    final dayOrder = DateUtils.dateOnly(
+      bDisplay,
+    ).compareTo(DateUtils.dateOnly(aDisplay));
+    if (dayOrder != 0) return dayOrder;
+    return (b.sentAt ?? bDisplay).compareTo(a.sentAt ?? aDisplay);
+  }
 }

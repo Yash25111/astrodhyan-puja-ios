@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../application/chat_audio_playback.dart';
 import '../application/consultation_cubit.dart';
 import '../data/expert_directory.dart';
 import 'consultation_message_bubble.dart';
@@ -90,13 +92,17 @@ class _ConsultationChatState extends State<ConsultationChat> {
       child: Column(
         children: [
           Expanded(
-            child: ListView.builder(
-              reverse: true,
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
-              itemCount: state.messages.length,
-              itemBuilder: (_, index) => ConsultationMessageBubble(
-                message: state.messages[state.messages.length - 1 - index],
+            child: ChangeNotifierProvider(
+              create: (_) => ChatAudioPlayback(),
+              child: ListView.builder(
+                reverse: true,
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.manual,
+                itemCount: state.messages.length,
+                itemBuilder: (_, index) => ConsultationMessageBubble(
+                  message: state.messages[state.messages.length - 1 - index],
+                ),
               ),
             ),
           ),

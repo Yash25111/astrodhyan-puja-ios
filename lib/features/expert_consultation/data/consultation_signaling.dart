@@ -6,6 +6,7 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../../core/network/api_endpoints.dart';
 import '../consultation_debug.dart';
 import '../domain/consultation.dart';
+import 'chat_message_timestamp.dart';
 
 enum SignalType {
   connected,
@@ -53,18 +54,7 @@ class ConsultationSignal {
 
   bool get fromUser => data['sender'] == 'user' || data['user_type'] == 'user';
 
-  DateTime? get sentAt {
-    final raw = data['timestamp'] ?? data['created_at'] ?? data['createdAt'];
-    final number = num.tryParse(raw?.toString() ?? '');
-    if (number != null && number.isFinite) {
-      final milliseconds = number.abs() < 1000000000000
-          ? number * 1000
-          : number;
-      if (milliseconds.abs() > 8640000000000000) return null;
-      return DateTime.fromMillisecondsSinceEpoch(milliseconds.toInt());
-    }
-    return raw is String ? DateTime.tryParse(raw) : null;
-  }
+  ChatMessageTimestamp? get messageTimestamp => readChatMessageTimestamp(data);
 
   VoiceCredentials get voiceCredentials {
     final nested = data['agora_data'];

@@ -159,31 +159,40 @@ class ExpertReview {
 
 enum MessageDelivery { sending, confirmed, unconfirmed, failed }
 
+enum ConsultationMessageType { text, image, audio }
+
 class ConsultationMessage {
   const ConsultationMessage({
     required this.id,
     required this.content,
     required this.isMine,
-    this.isImage = false,
+    this.type = ConsultationMessageType.text,
     this.delivery = MessageDelivery.confirmed,
     this.sentAt,
-  });
+    DateTime? serverClockTime,
+  }) : _serverClockTime = serverClockTime;
 
   final String id;
   final String content;
   final bool isMine;
-  final bool isImage;
+  final ConsultationMessageType type;
   final MessageDelivery delivery;
   final DateTime? sentAt;
+  final DateTime? _serverClockTime;
+
+  bool get isImage => type == ConsultationMessageType.image;
+
+  DateTime? get displayTime => _serverClockTime ?? sentAt?.toLocal();
 
   ConsultationMessage withDelivery(MessageDelivery delivery) =>
       ConsultationMessage(
         id: id,
         content: content,
         isMine: isMine,
-        isImage: isImage,
+        type: type,
         delivery: delivery,
         sentAt: sentAt,
+        serverClockTime: _serverClockTime,
       );
 }
 

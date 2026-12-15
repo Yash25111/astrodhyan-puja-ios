@@ -37,12 +37,8 @@ void main() {
       '_id': id,
       'message': id,
       'sender': 'user',
-      'timestamp': DateTime(
-        day.year,
-        day.month,
-        day.day,
-        hour,
-      ).toUtc().toIso8601String(),
+      'timestamp':
+          '${DateTime(day.year, day.month, day.day, hour).toIso8601String()}+05:30',
     };
     final service = HttpService(
       storage: LocalStorage(),
@@ -52,7 +48,7 @@ void main() {
             'data': request.url.queryParameters['page'] == '1'
                 ? [
                     message('Today later', today, 11),
-                    message('Today first', today, 9),
+                    message('Today first', today, 0),
                     message('Yesterday later', yesterday, 11),
                   ]
                 : [
@@ -85,6 +81,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.text('12:00 AM'), findsOneWidget);
     await tester.tap(find.text('Load older messages'));
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);
