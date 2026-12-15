@@ -5,10 +5,12 @@ import '../../../widgets/app_appbar.dart';
 import '../../../widgets/app_card.dart';
 import '../application/chat_audio_playback.dart';
 import '../data/expert_account_repository.dart';
+import '../data/expert_directory.dart';
 import '../domain/consultation.dart';
 import '../domain/expert_account.dart';
 import 'consultation_message_bubble.dart';
 import 'expert_account_widgets.dart';
+import 'expert_profile_screen.dart';
 import 'expert_widgets.dart';
 
 class ExpertChatHistoryScreen extends StatefulWidget {
@@ -96,8 +98,23 @@ class ExpertChatTranscriptScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppAppBar(titleText: expert.name),
-    body: SafeArea(
+    appBar: AppAppBar(
+      titleText: expert.name,
+      actions: [
+        IconButton(
+          tooltip: 'Expert profile',
+          icon: const Icon(Icons.call,color: Colors.green,),
+          onPressed: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => ExpertProfileScreen(
+                summary: expert,
+                directory: context.read<ExpertDirectory>(),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),    body: SafeArea(
       child: Column(
         children: [
           const Padding(
