@@ -28,6 +28,8 @@ class PujaRepository {
     String lang = 'en',
     String search = '',
   }) async {
+    // Home experts · Step 3. GET getPujaHomePageData once and pass the
+    // entire response to PujaHomeData.fromJson, including data.experts.
     final r = await http.get(
       ApiEndpoints.pujaHome,
       query: {

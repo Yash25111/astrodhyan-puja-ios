@@ -32,6 +32,16 @@ class ExpertDirectory {
   final HttpService http;
   final ConsultationConfig config;
 
+  // Home experts · Step 5. Reuse the directory's ID, name, busy and chat
+  // flags for each card. Skip invalid rows and preserve the dashboard order.
+  static List<PujaExpert> parseHomeExperts(Object? rows) {
+    if (rows is! List) return const [];
+    return [
+      for (final row in rows.whereType<Map>())
+        ?_parseExpert(row, isSharedDirectory: true),
+    ];
+  }
+
   Future<List<PujaExpert>> load() async {
     if (!config.isConfigured) {
       throw StateError('Expert consultations are unavailable.');
@@ -50,7 +60,7 @@ class ExpertDirectory {
 
       final experts = [
         for (final row in rows.whereType<Map>())
-          ?_parseExpert(row, endpoint, isSharedDirectory: isSharedDirectory),
+          ?_parseExpert(row, isSharedDirectory: isSharedDirectory),
       ];
       consultationDebug('Directory', 'Loaded experts count=${experts.length}');
       return experts;
@@ -88,7 +98,6 @@ class ExpertDirectory {
     }
     final expert = _parseExpert(
       row,
-      endpoint,
       isSharedDirectory:
           directory.path == ApiEndpoints.sharedExpertDirectoryPath,
       summary: summary,
@@ -128,9 +137,8 @@ class ExpertDirectory {
     );
   }
 
-  PujaExpert? _parseExpert(
-    Map row,
-    Uri endpoint, {
+  static PujaExpert? _parseExpert(
+    Map row, {
     required bool isSharedDirectory,
     PujaExpert? summary,
   }) {
@@ -146,15 +154,15 @@ class ExpertDirectory {
     // display its details while both contact options are disabled.
     if (id == null || name == null || (!active && summary == null)) return null;
 
-    final image = _imageUrl(
-      row,
-      endpoint,
-      isSharedDirectory: isSharedDirectory,
+    // Dashboard, directory and profile photos all use the app image host.
+    final image = ApiEndpoints.image(
+      nonEmptyText(row['image_url'] ?? row['profile_img']),
     );
+    final safeImage = ApiEndpoints.isConsultationUrl(image) ? image : '';
     return PujaExpert(
       id: id,
       name: name,
-      imageUrl: image.isEmpty ? summary?.imageUrl ?? '' : image,
+      imageUrl: safeImage.isEmpty ? summary?.imageUrl ?? '' : safeImage,
       isBusy: row['busy'] == null
           ? summary?.isBusy ?? false
           : _isEnabled(row['busy']),
@@ -187,7 +195,7 @@ class ExpertDirectory {
     );
   }
 
-  bool _channelOnline({
+  static bool _channelOnline({
     required Object? available,
     required Object? online,
     required bool defaultAvailable,
@@ -196,26 +204,16 @@ class ExpertDirectory {
     return status == null ? defaultAvailable : _isEnabled(status);
   }
 
-  bool _isEnabled(Object? value) => const {
+  static bool _isEnabled(Object? value) => const {
     'true',
     '1',
     'on',
     'online',
   }.contains(value?.toString().trim().toLowerCase());
 
-  num? _nonNegativeNumber(Object? value) {
+  static num? _nonNegativeNumber(Object? value) {
     final rate = num.tryParse(value.toString());
     return rate != null && rate.isFinite && rate >= 0 ? rate : null;
-  }
-
-  String _imageUrl(Map row, Uri endpoint, {required bool isSharedDirectory}) {
-    final image = nonEmptyText(row['image_url'] ?? row['profile_img']);
-    if (image == null) return '';
-    return ApiEndpoints.expertImage(
-      image,
-      endpoint: endpoint,
-      publicAssets: isSharedDirectory,
-    );
   }
 
   /// Uploads the file using the existing multipart contract, then sends its URL.

@@ -9,7 +9,8 @@ class ApiEndpoints {
   static const appOrigin = 'http://3.108.80.130:5001';
   static const baseUrl = '$appOrigin/api';
   static const publicAssetPath = '/public/';
-  static const imageBaseUrl = 'https://pub-f74779ae9f9d4d02aa3012572bca5709.r2.dev';
+  static const imageBaseUrl =
+      'https://pub-f74779ae9f9d4d02aa3012572bca5709.r2.dev';
   // static const imageBaseUrl = '$appOrigin/public';
   static const login = '/user/auth/login';
   static const verifyOtp = '/user/auth/verify_otp';
@@ -160,30 +161,37 @@ class ApiEndpoints {
     return value;
   }
 
-  /// Shared expert profiles use public assets; dedicated directories can keep
-  /// their own relative image convention. App-server and HTTPS URLs are kept.
-  static String expertImage(
-    String value, {
-    required Uri endpoint,
-    required bool publicAssets,
-  }) {
-    final uri = Uri.tryParse(value);
+  /// Resolve app image paths and legacy app-server URLs against the R2
+  /// image host. Keep absolute URLs from other providers unchanged.
+  static String image(String? value) {
+    final input = value?.trim() ?? '';
+    if (input.isEmpty) return '';
+    final uri = Uri.tryParse(input);
     if (uri == null) return '';
-    final path = uri.path.replaceFirst(RegExp(r'^/+'), '');
-    final resolved = publicAssets && !uri.hasAuthority && !uri.hasScheme
-        ? endpoint
-              .resolve(
-                path.startsWith('public/') ? '/$path' : '$publicAssetPath$path',
-              )
-              .replace(query: uri.hasQuery ? uri.query : null)
-        : endpoint.resolveUri(uri);
-    final url = resolved.toString();
-    return isConsultationUrl(url) ? url : '';
-  }
-
-  static String image(String? path) {
-    if (path == null || path.isEmpty) return '';
-    if (path.startsWith('http')) return path;
-    return '$imageBaseUrl/${path.startsWith('/') ? path.substring(1) : path}';
+    if (uri.hasAuthority || uri.hasScheme) {
+      if (!uri.hasAuthority || uri.userInfo.isNotEmpty) return '';
+      final absolute = uri.hasScheme ? uri : uri.replace(scheme: 'https');
+      if (absolute.scheme != 'https' && absolute.scheme != 'http') return '';
+      if (absolute.origin != Uri.parse(appOrigin).origin) {
+        return absolute.toString();
+      }
+    }
+    final segments = uri.pathSegments.toList();
+    while (segments.isNotEmpty && segments.first.isEmpty) {
+      segments.removeAt(0);
+    }
+    if (segments.isNotEmpty && segments.first == 'public') {
+      segments.removeAt(0);
+    }
+    if (segments.isEmpty || segments.every((segment) => segment.isEmpty)) {
+      return '';
+    }
+    return Uri.parse(imageBaseUrl)
+        .replace(
+          pathSegments: segments,
+          query: uri.hasQuery ? uri.query : null,
+          fragment: uri.hasFragment ? uri.fragment : null,
+        )
+        .toString();
   }
 }

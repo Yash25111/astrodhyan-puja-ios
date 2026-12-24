@@ -33,13 +33,24 @@ String shopLabel(String status) {
       .join(' ');
 }
 
-String shopAssetUrl(String path) => path.isEmpty
-    ? ''
-    : ApiEndpoints.expertImage(
-        path,
-        endpoint: Uri.parse(ApiEndpoints.appOrigin),
-        publicAssets: true,
-      );
+// Reports may still be served by the API host.
+String shopAssetUrl(String path) {
+  final uri = Uri.tryParse(path.trim());
+  if (uri == null || path.trim().isEmpty) return '';
+  final relative = uri.path.replaceFirst(RegExp(r'^/+'), '');
+  final resolved = uri.hasScheme || uri.hasAuthority
+      ? uri
+      : Uri.parse(ApiEndpoints.appOrigin)
+            .resolve(
+              relative.startsWith('public/')
+                  ? '/$relative'
+                  : '/public/$relative',
+            )
+            .replace(query: uri.hasQuery ? uri.query : null);
+  return ApiEndpoints.isConsultationUrl(resolved.toString())
+      ? resolved.toString()
+      : '';
+}
 
 class ShopImage extends StatelessWidget {
   const ShopImage(this.path, {super.key, this.fit = BoxFit.cover});
@@ -49,7 +60,7 @@ class ShopImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = path.isEmpty ? '' : shopAssetUrl(path);
+    final url = ApiEndpoints.image(path);
     const placeholder = ColoredBox(
       color: AppColors.cream,
       child: Center(

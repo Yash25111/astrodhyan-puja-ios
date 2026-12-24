@@ -228,19 +228,8 @@ class ExpertAccountRepository {
   }
 
   String _imageUrl(dynamic value) {
-    final path = _text(value);
-    if (path.isEmpty) return '';
-    if (ApiEndpoints.isConsultationUrl(path)) return path;
-    if (Uri.tryParse(path)?.hasScheme ?? true) return '';
-    final base = Uri.parse(config.directoryUrl);
-    return base
-        .replace(path: ApiEndpoints.publicAssetPath, query: '', fragment: '')
-        .resolve(
-          path.startsWith(ApiEndpoints.publicAssetPath)
-              ? path
-              : path.replaceFirst(RegExp(r'^/+'), ''),
-        )
-        .toString();
+    final url = ApiEndpoints.image(_text(value));
+    return ApiEndpoints.isConsultationUrl(url) ? url : '';
   }
 
   static Map _map(dynamic value) => value is Map ? value : const {};

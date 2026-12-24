@@ -1,6 +1,16 @@
 # Professional Puja Experts
 
-The iOS Home screen uses `ExpertConsultationEntry` to open the directory.
+The iOS Home screen shows **Talk with Experts** between Special Pujas and Puja List.
+`PujaRepository.home` fetches `getPujaHomePageData`, then `PujaHomeData.fromJson`
+reads `data.experts`. `PujaBloc` passes the list through `PujaState.experts`
+to `ExpertConsultationEntry`. The numbered `Home experts` comments trace this
+flow from the request to the cards and the selected profile.
+
+**Connect** opens that expert's profile. **View All** opens the searchable
+directory. If no valid cards arrive, the original directory shortcut stays
+available. Home cards show the expert's photo, name and an outlined Connect
+button. Live availability appears in the directory and on the profile.
+
 Selecting an expert opens their profile from `/api/user/experts/{id}`, with
 availability and rates for Chat and Call.
 Either contact button opens Your details, where the user can select a saved

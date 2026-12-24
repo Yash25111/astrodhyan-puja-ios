@@ -8,6 +8,7 @@ import '../../../app_colors.dart';
 import '../../../core/network/api_endpoints.dart';
 import '../../../data/models/puja.dart';
 import '../../../features/expert_consultation/expert_consultation.dart';
+import '../../../widgets/home_section_header.dart';
 import '../../bloc/puja/puja_bloc.dart';
 import '../../router/app_router.dart';
 import 'widgets/puja_list_card.dart';
@@ -23,6 +24,8 @@ class _HomePujaScreenState extends State<HomePujaScreen> {
   @override
   void initState() {
     super.initState();
+    // Home experts · Step 1. Opening Home sends HomePujasRequested to
+    // PujaBloc._home. Pulling down sends the same event with refresh enabled.
     context.read<PujaBloc>().add(const HomePujasRequested());
   }
 
@@ -34,6 +37,7 @@ class _HomePujaScreenState extends State<HomePujaScreen> {
           context.read<PujaBloc>().add(const HomePujasRequested(refresh: true));
         },
         child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
@@ -88,27 +92,37 @@ class _HomePujaScreenState extends State<HomePujaScreen> {
                 ),
               ),
             ),
-            if (ExpertConsultationEntry.isSupported)
-              const SliverPadding(
-                padding: EdgeInsets.fromLTRB(18, 16, 18, 0),
-                sliver: SliverToBoxAdapter(child: ExpertConsultationEntry()),
-              ),
             const SliverToBoxAdapter(child: SizedBox(height: 18)),
 
             BlocBuilder<PujaBloc, PujaState>(
               builder: (c, s) {
-                if (s.homeLoading &&
+                final supportsExperts = ExpertConsultationEntry.isSupported;
+                final empty =
                     s.homeItems.isEmpty &&
-                    s.specialPujas.isEmpty) {
+                    s.specialPujas.isEmpty &&
+                    (!supportsExperts || s.experts.isEmpty);
+                if (s.homeLoading && empty) {
                   return const SliverFillRemaining(
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                if (s.error != null &&
-                    s.homeItems.isEmpty &&
-                    s.specialPujas.isEmpty) {
+                // Home experts · Step 7. Place the Bloc's experts between
+                // Special Pujas and Puja List. Keep directory access if the
+                // server omits experts or the dashboard request fails.
+                final expertSection = s.experts.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.fromLTRB(18, 0, 18, 12),
+                        child: ExpertConsultationEntry(),
+                      )
+                    : ExpertConsultationEntry(experts: s.experts);
+                if (s.error != null && empty) {
                   return SliverFillRemaining(
-                    child: Center(child: Text(s.error!)),
+                    child: Column(
+                      children: [
+                        if (supportsExperts) expertSection,
+                        Expanded(child: Center(child: Text(s.error!))),
+                      ],
+                    ),
                   );
                 }
 
@@ -121,7 +135,7 @@ class _HomePujaScreenState extends State<HomePujaScreen> {
                         child: Text(
                           'Special Pujas',
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: 18,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -139,26 +153,11 @@ class _HomePujaScreenState extends State<HomePujaScreen> {
                       ),
                       const SizedBox(height: 18),
                     ],
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: Row(
-                        children: [
-                          const Text(
-                            'Puja List',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const Spacer(),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.pushNamed(c, AppRouter.pujaList);
-                            },
-                            child: const Text('View All'),
-                          ),
-                        ],
-                      ),
+                    if (supportsExperts) expertSection,
+                    HomeSectionHeader(
+                      title: 'Puja List',
+                      onViewAll: () =>
+                          Navigator.pushNamed(c, AppRouter.pujaList),
                     ),
                     if (visibleItems.isEmpty)
                       const Padding(

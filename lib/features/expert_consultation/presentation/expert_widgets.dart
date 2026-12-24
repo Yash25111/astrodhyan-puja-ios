@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/network/api_endpoints.dart';
 import '../data/consultation_signaling.dart';
 import '../domain/consultation.dart';
 
@@ -70,14 +71,13 @@ class ExpertAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final imageUrl = ApiEndpoints.image(expert.imageUrl);
     return CircleAvatar(
       radius: radius,
       backgroundColor: colors.primaryContainer,
       foregroundColor: colors.onPrimaryContainer,
-      foregroundImage: expert.imageUrl.isNotEmpty
-          ? NetworkImage(expert.imageUrl)
-          : null,
-      onForegroundImageError: expert.imageUrl.isNotEmpty ? (_, _) {} : null,
+      foregroundImage: imageUrl.isNotEmpty ? NetworkImage(imageUrl) : null,
+      onForegroundImageError: imageUrl.isNotEmpty ? (_, _) {} : null,
       child: Icon(Icons.person_outline, size: radius),
     );
   }

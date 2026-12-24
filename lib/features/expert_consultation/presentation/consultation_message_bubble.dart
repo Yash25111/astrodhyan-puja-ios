@@ -278,7 +278,8 @@ class _ChatPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!ApiEndpoints.isConsultationUrl(url)) {
+    final imageUrl = ApiEndpoints.image(url);
+    if (!ApiEndpoints.isConsultationUrl(imageUrl)) {
       return const Text('Photo unavailable');
     }
     return InkWell(
@@ -289,7 +290,7 @@ class _ChatPhoto extends StatelessWidget {
           content: SizedBox(
             width: double.infinity,
             height: MediaQuery.sizeOf(dialogContext).height * 0.55,
-            child: InteractiveViewer(child: Center(child: _image())),
+            child: InteractiveViewer(child: Center(child: _image(imageUrl))),
           ),
           actions: [
             AppDialogAction.primary(
@@ -301,13 +302,13 @@ class _ChatPhoto extends StatelessWidget {
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 210),
-        child: _image(),
+        child: _image(imageUrl),
       ),
     );
   }
 
-  Widget _image() => Image.network(
-    url,
+  Widget _image(String imageUrl) => Image.network(
+    imageUrl,
     fit: BoxFit.contain,
     semanticLabel: 'Chat photo',
     errorBuilder: (_, _, _) => const Text('Photo unavailable'),

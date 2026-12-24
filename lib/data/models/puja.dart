@@ -1,3 +1,6 @@
+import '../../features/expert_consultation/data/expert_directory.dart';
+import '../../features/expert_consultation/domain/consultation.dart';
+
 class Puja {
   final String id;
   final String title;
@@ -62,8 +65,13 @@ class Puja {
 class PujaHomeData {
   final List<Puja> specialPujas;
   final List<Puja> pujas;
+  final List<PujaExpert> experts;
 
-  const PujaHomeData({required this.specialPujas, required this.pujas});
+  const PujaHomeData({
+    required this.specialPujas,
+    required this.pujas,
+    this.experts = const [],
+  });
 
   Puja? get specialPuja => specialPujas.isEmpty ? null : specialPujas.first;
 
@@ -82,6 +90,9 @@ class PujaHomeData {
         : <Puja>[];
 
     return PujaHomeData(
+      // Home experts · Step 4. Read data.experts alongside the two puja lists.
+      // The directory parser converts the rows locally without another request.
+      experts: ExpertDirectory.parseHomeExperts(data['experts']),
       specialPujas: parsedSpecialPujas.isNotEmpty
           ? parsedSpecialPujas
           : [

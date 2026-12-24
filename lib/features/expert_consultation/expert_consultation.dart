@@ -14,19 +14,36 @@ import 'domain/consultation.dart';
 import 'presentation/consultation_connection.dart';
 import 'presentation/expert_profile_screen.dart';
 import 'presentation/expert_widgets.dart';
+import 'presentation/home_expert_section.dart';
 
 // Step 6: Use the same title on the home shortcut and the directory screen.
 const _expertDirectoryTitle = 'Puja Experts';
 
 /// Reusable entry point for the home screen or any other authenticated screen.
 class ExpertConsultationEntry extends StatelessWidget {
-  const ExpertConsultationEntry({super.key});
+  const ExpertConsultationEntry({super.key, this.experts = const []});
+
+  final List<PujaExpert> experts;
 
   static bool get isSupported => ConsultationConnection.isSupported;
 
   @override
   Widget build(BuildContext context) {
     if (!isSupported) return const SizedBox.shrink();
+
+    // Home experts · Step 8. View All opens the searchable directory.
+    // Connect passes only the selected expert to the existing profile flow.
+    void openDirectory() => Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const _ExpertDirectoryScreen()),
+    );
+
+    if (experts.isNotEmpty) {
+      return HomeExpertSection(
+        experts: experts,
+        onViewAll: openDirectory,
+        onConnect: (expert) => _showExpertProfile(context, expert),
+      );
+    }
     return AppCard(
       padding: EdgeInsets.zero,
       child: ListTile(
@@ -34,12 +51,22 @@ class ExpertConsultationEntry extends StatelessWidget {
         title: const Text(_expertDirectoryTitle),
         subtitle: const Text('Chat or call an expert for puja guidance'),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => const _ExpertDirectoryScreen()),
-        ),
+        onTap: openDirectory,
       ),
     );
   }
+}
+
+// Home experts · Step 10. Both entry points pass the same summary to the
+// profile, which loads current rates and availability by expert ID.
+Future<void> _showExpertProfile(BuildContext context, PujaExpert expert) {
+  final directory = context.read<ExpertDirectory>();
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) =>
+          ExpertProfileScreen(summary: expert, directory: directory),
+    ),
+  );
 }
 
 class _ExpertDirectoryScreen extends StatefulWidget {
@@ -107,12 +134,7 @@ class _ExpertDirectoryScreenState extends State<_ExpertDirectoryScreen>
   }
 
   Future<void> _openExpert(PujaExpert expert) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) =>
-            ExpertProfileScreen(summary: expert, directory: _directory),
-      ),
-    );
+    await _showExpertProfile(context, expert);
     if (mounted) await _refreshWallet();
   }
 

@@ -4,9 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../data/models/puja.dart';
 import '../../../data/models/puja_detail.dart';
 import '../../../data/repositories/puja_repository.dart';
+import '../../../features/expert_consultation/domain/consultation.dart';
 
 class PujaState extends Equatable {
   final List<Puja> homeItems;
+  final List<PujaExpert> experts;
   final List<Puja> items;
   final List<Puja> specialPujas;
   final PujaDetail? detail;
@@ -22,6 +24,7 @@ class PujaState extends Equatable {
 
   const PujaState({
     this.homeItems = const [],
+    this.experts = const [],
     this.items = const [],
     this.specialPujas = const [],
     this.detail,
@@ -40,6 +43,7 @@ class PujaState extends Equatable {
 
   PujaState copy({
     List<Puja>? homeItems,
+    List<PujaExpert>? experts,
     List<Puja>? items,
     List<Puja>? specialPujas,
     PujaDetail? detail,
@@ -58,6 +62,7 @@ class PujaState extends Equatable {
   }) {
     return PujaState(
       homeItems: homeItems ?? this.homeItems,
+      experts: experts ?? this.experts,
       items: items ?? this.items,
       specialPujas: clearSpecialPuja
           ? const []
@@ -78,6 +83,7 @@ class PujaState extends Equatable {
   @override
   List<Object?> get props => [
     homeItems,
+    experts,
     items,
     specialPujas,
     detail,
@@ -162,20 +168,26 @@ class PujaBloc extends Bloc<PujaEvent, PujaState> {
   }
 
   Future<void> _home(HomePujasRequested e, Emitter<PujaState> o) async {
+    // Home experts · Step 2. HomePujasRequested reaches this handler.
+    // A refresh clears the old cards before PujaRepository.home loads the page.
     o(
       state.copy(
         homeLoading: true,
         clearError: true,
         homeItems: e.refresh ? [] : state.homeItems,
+        experts: e.refresh ? [] : state.experts,
         clearSpecialPuja: e.refresh,
       ),
     );
     try {
       final x = await repo.home(lang: state.lang);
+      // Home experts · Step 6. Emit the parsed list in PujaState so the
+      // home BlocBuilder receives the experts and pujas together.
       o(
         state.copy(
           homeLoading: false,
           homeItems: x.pujas,
+          experts: x.experts,
           specialPujas: x.specialPujas,
           clearSpecialPuja: x.specialPujas.isEmpty,
         ),

@@ -73,33 +73,26 @@ void main() {
     },
   );
 
-  test(
-    'consultation requests and assets follow appOrigin while rejecting foreign HTTP hosts',
-    () {
-      const config = ConsultationConfig();
-      expect(config.isConfigured, isTrue);
-      expect(Uri.parse(config.directoryUrl).origin, ApiEndpoints.appOrigin);
-      final image = ApiEndpoints.expertImage(
-        'uploads/expert.png',
-        endpoint: Uri.parse(config.directoryUrl),
-        publicAssets: true,
-      );
-      expect(image, '${ApiEndpoints.appOrigin}/public/uploads/expert.png');
-      expect(ApiEndpoints.isConsultationUrl(image), isTrue);
-      expect(
-        ApiEndpoints.isConsultationUrl('http://other.example.com/photo.png'),
-        isFalse,
-      );
-      const uploads = ConsultationConfig(
-        imageUploadUrl: '${ApiEndpoints.baseUrl}/upload',
-      );
-      expect(uploads.supportsImageUpload, isTrue);
-      const foreign = ConsultationConfig(
-        directoryUrl: 'http://other.example.com/api/user/experts/',
-      );
-      expect(foreign.isConfigured, isFalse);
-    },
-  );
+  test('consultation requests use appOrigin and images use R2', () {
+    const config = ConsultationConfig();
+    expect(config.isConfigured, isTrue);
+    expect(Uri.parse(config.directoryUrl).origin, ApiEndpoints.appOrigin);
+    final image = ApiEndpoints.image('uploads/expert.png');
+    expect(image, '${ApiEndpoints.imageBaseUrl}/uploads/expert.png');
+    expect(ApiEndpoints.isConsultationUrl(image), isTrue);
+    expect(
+      ApiEndpoints.isConsultationUrl('http://other.example.com/photo.png'),
+      isFalse,
+    );
+    const uploads = ConsultationConfig(
+      imageUploadUrl: '${ApiEndpoints.baseUrl}/upload',
+    );
+    expect(uploads.supportsImageUpload, isTrue);
+    const foreign = ConsultationConfig(
+      directoryUrl: 'http://other.example.com/api/user/experts/',
+    );
+    expect(foreign.isConfigured, isFalse);
+  });
 
   test('uploads chat photos using the default multipart API', () async {
     final temp = Directory.systemTemp.createTempSync('chat-photo-test-');
@@ -158,7 +151,8 @@ void main() {
                 'skills': [
                   {'name': 'Puja-Path Recommendation'},
                 ],
-                'profile_img': '/uploads/profile.png',
+                'profile_img':
+                    '/astro_profile_images_thumb/profile_img-1798019454847-755915445.webp',
                 'is_chat_online': 'on',
                 'is_voice_online': 'on',
                 'is_voice_call': 'off',
@@ -229,7 +223,7 @@ void main() {
       expect(experts.first.voiceRate, 20);
       expect(
         experts.first.imageUrl,
-        'http://3.108.80.130:5001/public/uploads/profile.png',
+        '${ApiEndpoints.imageBaseUrl}/astro_profile_images_thumb/profile_img-1798019454847-755915445.webp',
       );
     },
   );
@@ -352,6 +346,6 @@ void main() {
     expect(expert.canChat, isFalse);
     expect(expert.canCall, isTrue);
     expect(expert.voiceRate, 25);
-    expect(expert.imageUrl, 'https://example.com/photos/puja.png');
+    expect(expert.imageUrl, '${ApiEndpoints.imageBaseUrl}/photos/puja.png');
   });
 }

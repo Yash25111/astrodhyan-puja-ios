@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:puja_experts/core/network/api_endpoints.dart';
 import 'package:puja_experts/core/network/http_service.dart';
 import 'package:puja_experts/core/storage/local_storage.dart';
 import 'package:puja_experts/features/expert_consultation/data/expert_account_repository.dart';
@@ -147,7 +148,7 @@ void main() {
       expect(chats.items.single.expert.id, 'expert-1');
       expect(
         chats.items.single.expert.imageUrl,
-        'http://3.108.80.130:5001/public/uploads/one.jpg',
+        '${ApiEndpoints.imageBaseUrl}/uploads/one.jpg',
       );
       expect(chats.items.single.lastMessage, 'Photo');
       final messages = await repository.loadMessages('expert-1', page: 2);
