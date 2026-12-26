@@ -134,131 +134,144 @@ class _ExpertRechargeScreenState extends State<ExpertRechargeScreen> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_paying,
-    child: Scaffold(
-      appBar: const AppAppBar(titleText: 'Add money'),
-      body: SafeArea(
-        child: FutureBuilder<ExpertRechargeOptions>(
-          future: _options,
-          builder: (context, snapshot) {
-            if (!snapshot.hasData && !snapshot.hasError) {
-              return const ConsultationNotice(
-                message: 'Loading recharge options…',
-                loading: true,
-              );
-            }
-            if (snapshot.hasError) {
-              return ConsultationNotice(
-                message: expertAccountError(
-                  snapshot.error,
-                  'Could not load recharge options.',
+    child: FutureBuilder<ExpertRechargeOptions>(
+      future: _options,
+      builder: (context, snapshot) => Scaffold(
+        appBar: const AppAppBar(titleText: 'Add money'),
+        body: SafeArea(child: _buildBody(snapshot)),
+        // Keep the action outside the scrolling form and above the keyboard.
+        bottomNavigationBar: snapshot.hasData && !snapshot.hasError
+            ? Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom,
                 ),
-                action: TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _options = widget.repository.loadRechargeOptions();
-                    });
-                  },
-                  child: const Text('Try again'),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: FilledButton.icon(
+                      onPressed: _paying ? null : _pay,
+                      icon: _paying
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.lock_outline),
+                      label: Text(_paying ? 'Processing…' : 'Review recharge'),
+                    ),
+                  ),
                 ),
-              );
-            }
-            final options = snapshot.data!;
-            return Form(
-              key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text(
-                    'Recharge your expert wallet',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Minimum ${expertMoney(options.minimumAmount)} · GST ${options.gstPercent}%',
-                  ),
-                  const SizedBox(height: 20),
-                  TextFormField(
-                    controller: _amount,
-                    enabled: !_paying,
-                    decoration: const InputDecoration(
-                      labelText: 'Amount in rupees',
-                      prefixText: '₹ ',
-                    ),
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) {
-                      setState(() {
-                        _selected = null;
-                      });
-                    },
-                    validator: (value) {
-                      final amount = int.tryParse(value?.trim() ?? '');
-                      if (amount == null || amount < options.minimumAmount) {
-                        return 'Enter at least ${expertMoney(options.minimumAmount)}.';
-                      }
-                      return null;
-                    },
-                  ),
-                  if (options.offers.isNotEmpty) ...[
-                    const SizedBox(height: 24),
-                    Text(
-                      'Recharge offers',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    for (final offer in options.offers)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: AppCard(
-                          padding: EdgeInsets.zero,
-                          child: ListTile(
-                            selected: _selected?.id == offer.id,
-                            leading: Icon(
-                              _selected?.id == offer.id
-                                  ? Icons.radio_button_checked
-                                  : Icons.radio_button_unchecked,
-                            ),
-                            title: Text(expertMoney(offer.amount)),
-                            subtitle: Text(
-                              [
-                                if (offer.label.isNotEmpty) offer.label,
-                                if (offer.bonus > 0)
-                                  '${expertMoney(offer.bonus)} extra in wallet',
-                              ].join(' · '),
-                            ),
-                            onTap: _paying
-                                ? null
-                                : () {
-                                    setState(() {
-                                      _selected = offer;
-                                      _amount.text = '${offer.amount}';
-                                    });
-                                  },
-                          ),
-                        ),
-                      ),
-                  ],
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: _paying ? null : _pay,
-                    icon: _paying
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.lock_outline),
-                    label: Text(_paying ? 'Processing…' : 'Review recharge'),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Your final payment and wallet credit are shown before checkout.',
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
+              )
+            : null,
       ),
     ),
   );
+
+  Widget _buildBody(AsyncSnapshot<ExpertRechargeOptions> snapshot) {
+    if (!snapshot.hasData && !snapshot.hasError) {
+      return const ConsultationNotice(
+        message: 'Loading recharge options…',
+        loading: true,
+      );
+    }
+    if (snapshot.hasError) {
+      return ConsultationNotice(
+        message: expertAccountError(
+          snapshot.error,
+          'Could not load recharge options.',
+        ),
+        action: TextButton(
+          onPressed: () {
+            setState(() {
+              _options = widget.repository.loadRechargeOptions();
+            });
+          },
+          child: const Text('Try again'),
+        ),
+      );
+    }
+    final options = snapshot.data!;
+    return Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            'Recharge your expert wallet',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Minimum ${expertMoney(options.minimumAmount)} · GST ${options.gstPercent}%',
+          ),
+          const SizedBox(height: 20),
+          TextFormField(
+            controller: _amount,
+            enabled: !_paying,
+            decoration: const InputDecoration(
+              labelText: 'Amount in rupees',
+              prefixText: '₹ ',
+            ),
+            keyboardType: TextInputType.number,
+            onChanged: (_) {
+              setState(() {
+                _selected = null;
+              });
+            },
+            validator: (value) {
+              final amount = int.tryParse(value?.trim() ?? '');
+              if (amount == null || amount < options.minimumAmount) {
+                return 'Enter at least ${expertMoney(options.minimumAmount)}.';
+              }
+              return null;
+            },
+          ),
+          if (options.offers.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text(
+              'Recharge offers',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            for (final offer in options.offers)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    selected: _selected?.id == offer.id,
+                    leading: Icon(
+                      _selected?.id == offer.id
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                    ),
+                    title: Text(expertMoney(offer.amount)),
+                    subtitle: Text(
+                      [
+                        if (offer.label.isNotEmpty) offer.label,
+                        if (offer.bonus > 0)
+                          '${expertMoney(offer.bonus)} extra in wallet',
+                      ].join(' · '),
+                    ),
+                    onTap: _paying
+                        ? null
+                        : () {
+                            setState(() {
+                              _selected = offer;
+                              _amount.text = '${offer.amount}';
+                            });
+                          },
+                  ),
+                ),
+              ),
+          ],
+          const SizedBox(height: 12),
+          const Text(
+            'Your final payment and wallet credit are shown before checkout.',
+          ),
+        ],
+      ),
+    );
+  }
 }
